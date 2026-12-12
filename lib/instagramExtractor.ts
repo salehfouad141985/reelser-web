@@ -94,22 +94,48 @@ export interface MediaResult {
   profileData?: ProfileData;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isTrustedInstagramOrigin(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    ["instagram.com", "www.instagram.com"].includes(url.hostname) &&
+    !url.username &&
+    !url.password &&
+    !url.port
+  );
+}
+
 export function extractInstagramShortcode(url: string): string | null {
   if (!url) return null;
   const match = normalizeInstagramMediaUrl(url).match(/(?:instagram\.com\/(?:p|reel|reels|tv|share)\/)([\w-]+)/i);
   return match ? match[1] : null;
 }
 
-// Instagram shares can include the account before the post/reel path.
-// Canonicalize only verified Instagram origins and complete media paths.
+function extractDirectEmbedShortcode(url: string): string | null {
+  if (!url) return null;
+  const match = normalizeInstagramMediaUrl(url).match(/(?:instagram\.com\/(?:p|reel|reels|tv)\/)([\w-]+)/i);
+  return match ? match[1] : null;
+}
+
+// Instagram shares can include the account before the post/reel path, and visitors
+// occasionally paste a second Instagram link into the query string without clearing
+// the input box. Canonicalize only verified Instagram origins and complete paths.
 export function normalizeInstagramMediaUrl(input: string): string {
   const trimmed = input.trim();
   try {
     const url = new URL(trimmed);
-    if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname) || url.username || url.password || url.port) return trimmed;
+    if (!isTrustedInstagramOrigin(url)) return trimmed;
+    if (/https?:\/\//i.test(url.search)) {
+      url.search = "";
+      url.hash = "";
+    }
     const match = url.pathname.match(/^\/([a-zA-Z0-9._]{1,30})\/(p|reel|reels|tv)\/([\w-]+)\/?$/);
-    if (!match || ["stories", "share", "explore", "accounts", "direct", "p", "reel", "reels", "tv"].includes(match[1].toLowerCase())) return trimmed;
-    url.pathname = `/${match[2]}/${match[3]}/`;
+    if (match && !["stories", "share", "explore", "accounts", "direct", "p", "reel", "reels", "tv"].includes(match[1].toLowerCase())) {
+      url.pathname = `/${match[2]}/${match[3]}/`;
+    }
     return url.href;
   } catch { return trimmed; }
 }
@@ -168,11 +194,15 @@ export function isValidInstagramUrl(url: string): boolean {
   return false;
 }
 
+function safeFromCodePoint(value: number, fallback: string): string {
+  return Number.isInteger(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : fallback;
+}
+
 function decodeHtmlEntities(str: string): string {
   if (!str) return "";
   return str
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (full, h) => safeFromCodePoint(parseInt(h, 16), full))
+    .replace(/&#(\d+);/g, (full, d) => safeFromCodePoint(parseInt(d, 10), full))
     .replace(/&#064;/g, "@")
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&")
@@ -382,7 +412,7 @@ export async function extractInstagramProfile(username: string, signal: AbortSig
         const bioText = decodedDesc
           ? decodedDesc
               .replace(/[\d.,]+[KkMmBb]?\s+Followers,\s+[\d.,]+[KkMmBb]?\s+Following,\s+[\d.,]+[KkMmBb]?\s+Posts\s*-\s*See\s+Instagram\s+photos\s+and\s+videos\s+from\s+/i, "")
-              .replace(new RegExp(`^${displayName}\\s*\\(@${clean}\\)`, "i"), "")
+              .replace(new RegExp(`^${escapeRegExp(displayName)}\\s*\\(@${escapeRegExp(clean)}\\)`, "i"), "")
               .trim()
           : "";
 
@@ -557,22 +587,118 @@ function canonicalSnapsaveUrl(input: string): string {
   }
 }
 
-async function fetchRawSnapsave(url: string, signal: AbortSignal, allowRetry = true): Promise<SnapsaveMediaItem[]> {
+/**
+ * Resolves Instagram `/share/...` redirect links to their canonical `/reel/...` or `/p/...`
+ * URL so both SnapSave and the embed fallback can extract the actual media.
+ * Strictly validates every redirect hop to stay on verified `instagram.com` HTTPS origins.
+ */
+export async function resolveInstagramShareUrl(input: string, signal: AbortSignal): Promise<string> {
+  let currentUrl: URL;
+  try {
+    currentUrl = new URL(input);
+  } catch {
+    return input;
+  }
+  if (!isTrustedInstagramOrigin(currentUrl) || !/^\/share\/[\w-]+/i.test(currentUrl.pathname)) {
+    return input;
+  }
+
+  let current = currentUrl.href;
+  for (let hop = 0; hop < 3; hop++) {
+    if (signal.aborted) break;
+    try {
+      const response = await fetch(current, {
+        method: "GET",
+        redirect: "manual",
+        headers: {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+      });
+      await response.body?.cancel().catch(() => {});
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location) break;
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, current);
+      } catch {
+        break;
+      }
+      if (!isTrustedInstagramOrigin(nextUrl)) break;
+
+      // If Instagram redirects a share link via login wall with `?next=/reel/SHORTCODE/`,
+      // recover the canonical media path without following the login redirect.
+      if (nextUrl.pathname.startsWith("/accounts/login")) {
+        const nextParam = nextUrl.searchParams.get("next") || "";
+        const nextMatch = nextParam.match(/^\/(?:[a-zA-Z0-9._]{1,30}\/)?(p|reel|reels|tv)\/([\w-]+)\/?/i);
+        if (nextMatch) {
+          return `https://www.instagram.com/${nextMatch[1].toLowerCase()}/${nextMatch[2]}/`;
+        }
+        break;
+      }
+
+      const normalizedNext = normalizeInstagramMediaUrl(nextUrl.href);
+      const parsedNext = new URL(normalizedNext);
+      if (/^\/(?:p|reel|reels|tv)\/[\w-]+\/?$/i.test(parsedNext.pathname)) {
+        parsedNext.search = "";
+        parsedNext.hash = "";
+        return parsedNext.href;
+      }
+      if (/^\/share\//i.test(parsedNext.pathname)) {
+        current = parsedNext.href;
+        continue;
+      }
+      break;
+    } catch {
+      break;
+    }
+  }
+  return input;
+}
+
+async function fetchRawSnapsave(
+  url: string,
+  signal: AbortSignal,
+  allowRetry = true,
+  fallbackShortcode?: string | null
+): Promise<SnapsaveMediaItem[]> {
   const canonical = canonicalSnapsaveUrl(url);
   const isHighlightShare = /^\/s\//i.test((() => { try { return new URL(url).pathname; } catch { return ""; } })());
   const firstTarget = isHighlightShare ? canonical : url;
-  const first = await fetchRawSnapsaveOnce(firstTarget, signal, allowRetry ? 12000 : 8500);
-  if (first.items.length > 0 || !allowRetry || signal.aborted) {
+  // Cap first attempt at 8.5s so retry + embed fallback fit comfortably inside the 25s budget.
+  const first = await fetchRawSnapsaveOnce(firstTarget, signal, 8500);
+  if (first.items.length > 0 || signal.aborted) {
     return first.items;
   }
+
   const retryUrl = canonical !== firstTarget ? canonical : url;
-  if (retryUrl !== firstTarget || first.retryable) {
-    await new Promise((r) => setTimeout(r, 250));
-    if (signal.aborted) return [];
-    const second = await fetchRawSnapsaveOnce(retryUrl, signal, 8500);
-    return second.items;
+  const shouldRetrySnapsave = allowRetry && (retryUrl !== firstTarget || first.retryable);
+  const shouldTryEmbed = Boolean(fallbackShortcode);
+
+  if (!shouldRetrySnapsave && !shouldTryEmbed) {
+    return [];
   }
-  return [];
+
+  // Run SnapSave retry (with clean canonical URL) and Instagram embed fallback in parallel
+  // so slow SnapSave responses do not burn the 25s deadline before the fallback can answer.
+  const snapsaveRetryPromise = shouldRetrySnapsave
+    ? (async () => {
+        await new Promise((r) => setTimeout(r, 200));
+        if (signal.aborted) return [];
+        const second = await fetchRawSnapsaveOnce(retryUrl, signal, 7500);
+        return second.items;
+      })()
+    : Promise.resolve<SnapsaveMediaItem[]>([]);
+
+  const embedPromise = shouldTryEmbed
+    ? fetchInstagramEmbedFallback(fallbackShortcode!, signal)
+    : Promise.resolve<SnapsaveMediaItem[]>([]);
+
+  const [retryItems, embedItems] = await Promise.all([snapsaveRetryPromise, embedPromise]);
+  return retryItems.length > 0 ? retryItems : embedItems;
 }
 
 async function fetchRawSnapsaveOnce(
@@ -663,19 +789,56 @@ export async function fetchInstagramEmbedFallback(shortcode: string, signal: Abo
   if (!shortcode || !/^[\w-]+$/.test(shortcode) || signal.aborted) return [];
   try {
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(7500)]);
-    const response = await fetch(`https://www.instagram.com/p/${encodeURIComponent(shortcode)}/embed/captioned/`, {
-      method: "GET",
-      headers: {
-        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "accept-language": "en-US,en;q=0.9",
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      },
-      redirect: "follow",
-      signal: requestSignal,
-    });
-    if (!response.ok || response.bodyUsed || !response.body) return [];
-    const html = await response.text();
-    if (!html || html.length > 2 * 1024 * 1024) return [];
+    let current = `https://www.instagram.com/p/${encodeURIComponent(shortcode)}/embed/captioned/`;
+    let response: Response | null = null;
+    for (let hop = 0; hop < 3; hop++) {
+      requestSignal.throwIfAborted();
+      const res = await fetch(current, {
+        method: "GET",
+        headers: {
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "accept-language": "en-US,en;q=0.9",
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+        redirect: "manual",
+        signal: requestSignal,
+      });
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        const location = res.headers.get("location");
+        if (!res.bodyUsed) await res.body?.cancel().catch(() => {});
+        if (!location) return [];
+        let nextUrl: URL;
+        try { nextUrl = new URL(location, current); } catch { return []; }
+        if (!isTrustedInstagramOrigin(nextUrl)) return [];
+        current = nextUrl.href;
+        continue;
+      }
+      response = res;
+      break;
+    }
+    if (!response || !response.ok || response.bodyUsed || !response.body) return [];
+
+    // Bounded body read (max 2 MiB) so an oversized HTML response cannot exhaust memory.
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        requestSignal.throwIfAborted();
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > 2 * 1024 * 1024) {
+          await reader.cancel().catch(() => {});
+          return [];
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const html = Buffer.concat(chunks).toString("utf8");
+    if (!html) return [];
 
     const items: SnapsaveMediaItem[] = [];
     const seen = new Set<string>();
@@ -810,15 +973,12 @@ export async function extractInstagramMedia(inputUrl: string, signal: AbortSigna
   }
 
   try {
-    const targetUrl = cleanUrl.startsWith("@")
-      ? `https://www.instagram.com/stories/${cleanUrl.slice(1)}/` : cleanUrl;
-    let rawItems = await fetchRawSnapsave(targetUrl, signal);
-    if (rawItems.length === 0 && !signal.aborted) {
-      const fallbackShortcode = extractInstagramShortcode(cleanUrl);
-      if (fallbackShortcode) {
-        rawItems = await fetchInstagramEmbedFallback(fallbackShortcode, signal);
-      }
-    }
+    const initialTarget = cleanUrl.startsWith("@")
+      ? `https://www.instagram.com/stories/${cleanUrl.slice(1)}/`
+      : cleanUrl;
+    const resolvedUrl = await resolveInstagramShareUrl(initialTarget, signal);
+    const fallbackShortcode = extractDirectEmbedShortcode(resolvedUrl);
+    const rawItems = await fetchRawSnapsave(resolvedUrl, signal, true, fallbackShortcode);
     signal.throwIfAborted();
     const mediaData = { media: rawItems, description: "", preview: "" };
 
@@ -859,7 +1019,7 @@ export async function extractInstagramMedia(inputUrl: string, signal: AbortSigna
     }
 
     const mediaList = mediaData.media;
-    const shortcode = extractInstagramShortcode(cleanUrl) || "reels";
+    const shortcode = extractInstagramShortcode(resolvedUrl) || "reels";
     const title = (mediaData.description && mediaData.description.trim().length > 0)
       ? mediaData.description.trim().slice(0, 120)
       : `Instagram Reel #${shortcode}`;
@@ -906,7 +1066,7 @@ export async function extractInstagramMedia(inputUrl: string, signal: AbortSigna
 
     if (formats.length === 0) {
       if (username) {
-        return await extractInstagramProfile(username);
+        return await extractInstagramProfile(username, signal);
       }
       return null;
     }

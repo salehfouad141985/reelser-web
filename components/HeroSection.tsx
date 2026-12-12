@@ -6,6 +6,7 @@ import { AdBanner, useSiteSettings } from "./SiteSettings";
 import dynamic from "next/dynamic";
 import { MediaResult } from "@/lib/instagramExtractor";
 import { requestExtract } from "@/lib/extractClient";
+import { cleanInstagramInput, validateClientInput } from "@/lib/inputCleaner";
 import { Clipboard, Download, Loader2, Sparkles, X, Video, Image as ImageIcon, Music, UserCheck, AlertCircle } from "lucide-react";
 
 const MediaCard = dynamic(() => import("./MediaCard").then(module => module.MediaCard));
@@ -99,7 +100,7 @@ export function HeroSection({
       const text = await navigator.clipboard.readText();
       if (text) {
         cancelSearch();
-        setUrl(text.trim());
+        setUrl(cleanInstagramInput(text));
         setError(null);
       }
     } catch {
@@ -125,6 +126,29 @@ export function HeroSection({
     e.preventDefault();
     if (!url.trim() || maintenance) return;
 
+    const check = validateClientInput(url);
+    if (!check.ok) {
+      cancelSearch();
+      if (check.reason === "other_platform") {
+        setError(
+          isRtl
+            ? `موقع Reelser مخصص لروابط إنستغرام فقط (اكتشفنا رابط ${check.platform}). الصق رابط ريلز أو منشور أو ستوري من إنستغرام.`
+            : `Reelser supports Instagram links only (${check.platform} link detected). Please paste an Instagram Reel, post, story, or @username.`
+        );
+      } else {
+        setError(
+          isRtl
+            ? "اسم مستخدم إنستغرام لا يحتوي على مسافات. أدخل @username الصحيح بدون مسافات أو الصق رابط الحساب."
+            : "Instagram usernames cannot contain spaces. Enter the exact @username without spaces or paste the Instagram link."
+        );
+      }
+      return;
+    }
+
+    const cleanedInput = check.cleaned;
+    if (!cleanedInput) return;
+    if (cleanedInput !== url) setUrl(cleanedInput);
+
     searchRequest.current?.abort();
     const controller = new AbortController();
     searchRequest.current = controller;
@@ -134,7 +158,7 @@ export function HeroSection({
     setMediaResult(null);
 
     try {
-      const result = await requestExtract(url.trim(), activeTab, t("Download failed. Try again."), undefined, undefined, controller.signal);
+      const result = await requestExtract(cleanedInput, activeTab, t("Download failed. Try again."), undefined, undefined, controller.signal);
       if (searchRequest.current === controller && !controller.signal.aborted) setMediaResult(result);
     } catch (err) {
       if (searchRequest.current !== controller || controller.signal.aborted) return;
