@@ -37,6 +37,12 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import {
+  buildActivityCsv,
+  buildActivityExportFilename,
+  buildActivityJson,
+  type ActivityExportFormat,
+} from "@/lib/activityExport";
 
 interface ActivityItem {
   id: string;
@@ -530,6 +536,43 @@ export default function ReelserAdminPage() {
     });
   }, [stats.recentActivities, activityFilter, activitySearch]);
 
+  const handleExportActivityLog = (format: ActivityExportFormat) => {
+    if (!filteredActivities.length) return;
+    const now = new Date();
+    const content =
+      format === "csv"
+        ? buildActivityCsv(filteredActivities)
+        : buildActivityJson(filteredActivities, {
+            filter: activityFilter,
+            search: activitySearch,
+            summary: {
+              totalExtractions: stats.totalExtractions,
+              successfulExtractions: stats.successfulExtractions,
+              failedExtractions: stats.failedExtractions,
+              totalDownloads: stats.totalDownloads,
+              videoDownloads: stats.videoDownloads,
+              audioDownloads: stats.audioDownloads,
+              photoDownloads: stats.photoDownloads,
+            },
+            exportedAt: now,
+          });
+    const mimeType =
+      format === "csv" ? "text/csv;charset=utf-8;" : "application/json;charset=utf-8;";
+    const blob = new Blob([content], { type: mimeType });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = buildActivityExportFilename(format, activityFilter, now);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setSaveMessage(
+      `تم تحميل سجل التحميلات (${filteredActivities.length} عملية) بصيغة ${format.toUpperCase()} بنجاح.`
+    );
+    setTimeout(() => setSaveMessage(null), 4000);
+  };
+
   if (isLoading && isAuthenticated === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
@@ -1008,15 +1051,39 @@ export default function ReelserAdminPage() {
                   </div>
 
                   {stats.recentActivities && stats.recentActivities.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearActivityLogs}
-                      disabled={isClearingLogs}
-                      className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>مسح السجل</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleExportActivityLog("csv")}
+                        disabled={filteredActivities.length === 0}
+                        title={`تحميل السجل المصفّى (${filteredActivities.length} عملية) بصيغة CSV متوافقة مع Excel`}
+                        className="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>تحميل CSV</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleExportActivityLog("json")}
+                        disabled={filteredActivities.length === 0}
+                        title={`تحميل السجل المصفّى (${filteredActivities.length} عملية) مع ملخص الإحصائيات بصيغة JSON`}
+                        className="px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>تحميل JSON</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleClearActivityLogs}
+                        disabled={isClearingLogs}
+                        className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>مسح السجل</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
