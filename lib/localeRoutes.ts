@@ -220,11 +220,20 @@ export interface LanguageAlternateLink {
   href: string;
 }
 
+export function findSlugRow(slug?: string, locale?: HubLocale): SlugRow | undefined {
+  if (!slug) return undefined;
+  if (locale) {
+    const byLocale = TRANSLATED_SLUG_MATRIX.find((r) => r[locale] === slug);
+    if (byLocale) return byLocale;
+  }
+  return TRANSLATED_SLUG_MATRIX.find((r) => r.en === slug);
+}
+
 /**
- * Returns direct HTML crawl links for all 9 hub languages for a given English slug (or hub root).
+ * Returns direct HTML crawl links for all 9 hub languages for a given slug (or hub root).
  */
-export function getEquivalentLanguageLinks(enSlug?: string): LanguageAlternateLink[] {
-  const row = enSlug ? TRANSLATED_SLUG_MATRIX.find((r) => r.en === enSlug) : undefined;
+export function getEquivalentLanguageLinks(slug?: string, currentLocale?: HubLocale): LanguageAlternateLink[] {
+  const row = findSlugRow(slug, currentLocale);
 
   return [
     {
@@ -285,14 +294,15 @@ export function getEquivalentLanguageLinks(enSlug?: string): LanguageAlternateLi
 }
 
 /**
- * Builds a 9-way hreflang map for Next.js metadata alternates.languages.
+ * Builds a strictly reciprocal 9-way hreflang map for Next.js metadata alternates.languages.
  */
-export function buildHreflangMap(enSlug?: string): Record<string, string> {
-  const row = enSlug ? TRANSLATED_SLUG_MATRIX.find((r) => r.en === enSlug) : undefined;
-  if (enSlug && !row) {
+export function buildHreflangMap(slug?: string, locale?: HubLocale): Record<string, string> {
+  const row = findSlugRow(slug, locale);
+  if (slug && !row) {
+    const selfUrl = locale && locale !== "en" ? `https://reelser.com/${locale}/${slug}` : `https://reelser.com/${slug}`;
     return {
-      en: `https://reelser.com/${enSlug}`,
-      "x-default": `https://reelser.com/${enSlug}`,
+      [locale || "en"]: selfUrl,
+      "x-default": selfUrl,
     };
   }
   return {

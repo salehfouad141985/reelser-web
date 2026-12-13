@@ -9,17 +9,17 @@ export async function POST(req: NextRequest) {
   let release: (() => Promise<void>) | undefined;
   const attemptTime = new Date().toISOString();
   let requestedUrl: string | undefined;
+  let shouldRecordStat = false;
   try {
     assertSameOrigin(req);
     await servicePolicy(req, "extract");
     const body = await readJson(req, 4096);
-    if (typeof body.url === "string" && body.url.trim()) {
-      requestedUrl = body.url.trim().slice(0, 500);
-    }
     if (typeof body.url !== "string" || body.url.length > 2048 || !isValidInstagramUrl(body.url)) {
       throw new RequestError("Please enter a valid Instagram URL or @username / أدخل رابط إنستغرام أو اسم حساب صالح");
     }
+    requestedUrl = body.url.trim().slice(0, 500);
     release = await acquireLease("extract", EXTRACTION_CONCURRENCY);
+    shouldRecordStat = true;
     const username = extractInstagramUsername(body.url);
     const input = body.tab === "story" && username ? `https://www.instagram.com/stories/${username}/` : body.url;
     if (username && !/^https?:\/\//i.test(requestedUrl || "")) {
@@ -47,7 +47,9 @@ export async function POST(req: NextRequest) {
     await recordExtractionStat(true, attemptTime, requestedUrl);
     return Response.json({ success: true, data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    await recordExtractionStat(false, attemptTime, requestedUrl);
+    if (shouldRecordStat) {
+      await recordExtractionStat(false, attemptTime, requestedUrl);
+    }
     return errorResponse(error);
   } finally {
     await release?.();

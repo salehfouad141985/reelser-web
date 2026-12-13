@@ -14,12 +14,16 @@ export interface ActivityItem {
 
 export interface AdminSettings {
   maintenance_mode: boolean;
+  adsense_client_id: string;
   ad_top_banner_enabled: boolean;
   ad_top_banner_code: string;
+  ad_top_slot_id: string;
   ad_results_banner_enabled: boolean;
   ad_results_banner_code: string;
+  ad_results_slot_id: string;
   ad_bottom_banner_enabled: boolean;
   ad_bottom_banner_code: string;
+  ad_bottom_slot_id: string;
   max_downloads_per_ip_hour: number;
 }
 
@@ -37,12 +41,16 @@ export interface AdminStats {
 
 const DEFAULT_SETTINGS: AdminSettings = {
   maintenance_mode: false,
+  adsense_client_id: "",
   ad_top_banner_enabled: false,
   ad_top_banner_code: "",
+  ad_top_slot_id: "",
   ad_results_banner_enabled: false,
   ad_results_banner_code: "",
+  ad_results_slot_id: "",
   ad_bottom_banner_enabled: false,
   ad_bottom_banner_code: "",
+  ad_bottom_slot_id: "",
   max_downloads_per_ip_hour: 60,
 };
 

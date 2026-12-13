@@ -60,7 +60,7 @@ test("download API logs one correlated failure and releases the slot", async t =
   t.mock.method(policy, "servicePolicy", async () => {});
   t.mock.method(policy, "acquireLease", async () => async () => { released = true; });
   t.mock.method(tickets, "readTicket", async () => ({ url: "https://cdninstagram.com/private?token=secret", audio: false }));
-  t.mock.method(media, "fetchMedia", async () => { throw new MediaFetchError("private source response", 422, "http", "http_status", 403); });
+  t.mock.method(media, "fetchMediaStream", async () => { throw new MediaFetchError("private source response", 422, "http", "http_status", 403); });
   const { GET } = require("../app/api/download/route.ts");
   const response = await GET(new NextRequest("https://reelser.com/api/download?ticket=private-ticket"));
   assert.equal(response.status, 422);
@@ -81,7 +81,17 @@ test("download API prepares a valid file without logging a failure", async t => 
   t.mock.method(policy, "acquireLease", async () => async () => { released = true; });
   t.mock.method(tickets, "readTicket", async () => ({ url: "https://cdninstagram.com/test", audio: false }));
   const mp4 = Buffer.from([0,0,0,24,102,116,121,112,105,115,111,109]);
-  t.mock.method(media, "fetchMedia", async () => mp4);
+  t.mock.method(media, "fetchMediaStream", async (_url, _signal, _max, onFinished) => ({
+    kind: { mime: "video/mp4", ext: "mp4", type: "video" },
+    contentLength: mp4.length,
+    stream: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(mp4));
+        controller.close();
+        onFinished?.();
+      },
+    }),
+  }));
   t.mock.method(admin, "recordDownloadStat", async type => { counted = type; });
   const { GET } = require("../app/api/download/route.ts");
   const response = await GET(new NextRequest("https://reelser.com/api/download?ticket=test"));
@@ -122,7 +132,7 @@ test("download API reports the actual timeout status and a readable retry instru
   t.mock.method(policy, "servicePolicy", async () => {});
   t.mock.method(policy, "acquireLease", async () => async () => {});
   t.mock.method(tickets, "readTicket", async () => ({ url: "https://cdninstagram.com/test", audio: false }));
-  t.mock.method(media, "fetchMedia", async () => {
+  t.mock.method(media, "fetchMediaStream", async () => {
     controller.abort(new DOMException("source timeout", "TimeoutError"));
     throw new MediaFetchError("failed", 502, "transport", "network_failure", undefined, new DOMException("aborted", "AbortError"));
   });

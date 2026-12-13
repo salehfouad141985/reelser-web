@@ -72,7 +72,19 @@ test("failed lease release preserves the prepared download and its statistic", a
   const result = await tickets.authorizeMedia({ url: "test", title: "test", author: "test", platform: "Instagram", thumbnail: "", formats: [
     { formatId: "image", ext: "jpg", quality: "Photo", type: "image", downloadUrl: "https://cdninstagram.com/a.jpg" },
   ] });
-  t.mock.method(media, "fetchMedia", async () => Buffer.from([255, 216, 255, 224]));
+  const jpeg = Buffer.from([255, 216, 255, 224]);
+  let releaseDone = Promise.resolve();
+  t.mock.method(media, "fetchMediaStream", async (_url, _signal, _max, onFinished) => ({
+    kind: { mime: "image/jpeg", ext: "jpg", type: "image" },
+    contentLength: jpeg.length,
+    stream: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(jpeg));
+        controller.close();
+        releaseDone = Promise.resolve(onFinished?.());
+      },
+    }),
+  }));
   const before = (await admin.getAdminStats()).totalDownloads;
   const rename = fs.promises.rename.bind(fs.promises);
   let writes = 0;
@@ -84,6 +96,8 @@ test("failed lease release preserves the prepared download and its statistic", a
   const response = await require("../app/api/download/route.ts").GET(new NextRequest("https://reelser.com" + result.formats[0].downloadUrl));
   assert.equal(response.status, 200);
   assert.equal((await response.arrayBuffer()).byteLength, 4);
+  await releaseDone;
+  await delay(20);
   assert.equal((await admin.getAdminStats()).totalDownloads, before + 1);
   assert.equal(logs.mock.callCount(), 1);
   // The simulated failure intentionally leaks one lease until it expires; clear

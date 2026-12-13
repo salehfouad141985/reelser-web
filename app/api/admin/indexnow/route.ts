@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken } from "@/lib/adminStore";
+import { assertSameOrigin, clientKey, errorResponse, rateLimit } from "@/lib/requestPolicy";
 import sitemap from "@/app/sitemap";
 
 const INDEXNOW_KEY = "d2d6601146b940e29a2a0a7337c93bbb";
@@ -8,10 +9,13 @@ const KEY_LOCATION = `https://${HOST}/${INDEXNOW_KEY}.txt`;
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOrigin(req);
     const token = req.cookies.get("reelser_admin_session")?.value;
     if (!token || !(await verifyAdminToken(token))) {
       return NextResponse.json({ success: false, error: "غير مصرح" }, { status: 401 });
     }
+    await rateLimit(`indexnow:${clientKey(req)}`, 5, 15 * 60_000);
+    await rateLimit("indexnow:global", 10, 15 * 60_000);
 
     const entries = sitemap();
     const urlList = Array.from(new Set(entries.map((entry) => entry.url).filter(Boolean)));
@@ -71,10 +75,7 @@ export async function POST(req: NextRequest) {
       },
       { status: anySucceeded ? 200 : 502, headers: { "Cache-Control": "no-store" } }
     );
-  } catch {
-    return NextResponse.json(
-      { success: false, error: "حدث خطأ أثناء إرسال روابط IndexNow" },
-      { status: 500 }
-    );
+  } catch (error) {
+    return errorResponse(error);
   }
 }

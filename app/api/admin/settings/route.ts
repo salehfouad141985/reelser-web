@@ -86,6 +86,24 @@ export async function POST(req: NextRequest) {
         update[key] = body[key];
       }
     }
+    if ("adsense_client_id" in body) {
+      if (typeof body.adsense_client_id !== "string") throw new RequestError("Invalid AdSense client ID");
+      const trimmed = body.adsense_client_id.trim();
+      if (trimmed && !/^ca-pub-\d{10,20}$/.test(trimmed)) {
+        throw new RequestError("AdSense Publisher ID must match ca-pub-XXXXXXXXXXXXXXXX");
+      }
+      update.adsense_client_id = trimmed;
+    }
+    for (const key of ["ad_top_slot_id", "ad_results_slot_id", "ad_bottom_slot_id"] as const) {
+      if (key in body) {
+        if (typeof body[key] !== "string") throw new RequestError("Invalid ad slot ID");
+        const trimmed = body[key].trim();
+        if (trimmed && !/^\d{6,20}$/.test(trimmed)) {
+          throw new RequestError("AdSense Slot ID must contain 6 to 20 digits");
+        }
+        update[key] = trimmed;
+      }
+    }
     for (const key of ["ad_top_banner_code", "ad_results_banner_code", "ad_bottom_banner_code"] as const) {
       if (key in body) {
         if (typeof body[key] !== "string" || body[key].length > 8000) throw new RequestError("Invalid banner");

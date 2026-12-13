@@ -41,7 +41,10 @@ export async function GET(req: NextRequest) {
           memoryHeapMB: Math.round(mem.heapUsed / 1024 / 1024),
           activeSessionsCount,
           activeRateLimitIps,
-          selfHostedConfigured: Boolean(process.env.REELSER_SOURCE_URL),
+          selfHostedConfigured:
+      process.env.REELSER_PROFILE_SOURCE === "selfHosted" &&
+      Boolean(process.env.REELSER_SOURCE_URL) &&
+      (process.env.REELSER_SOURCE_TOKEN || "").length >= 32,
         },
       },
       { headers: { "Cache-Control": "no-store" } }
