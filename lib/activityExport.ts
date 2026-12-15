@@ -7,6 +7,7 @@ export interface ActivityExportItem {
   url?: string;
   timestamp: string;
   success: boolean;
+  reason?: string;
 }
 
 export interface ActivityExportSummary {
@@ -27,6 +28,24 @@ const TYPE_LABELS: Record<ActivityExportType, string> = {
   image: "تحميل صورة HD",
   extract: "استخراج بيانات الرابط",
 };
+
+const REASON_LABELS: Record<string, string> = {
+  timeout: "انتهت المهلة (Timeout)",
+  cancelled: "ألغى المستخدم الطلب",
+  private_or_restricted: "حساب خاص أو محتوى مقيّد",
+  no_public_media: "لا توجد وسائط عامة متاحة",
+  rate_limited: "تجاوز حد الطلبات / المزود مشغول",
+  unsupported_media: "وسائط غير مدعومة",
+  link_expired: "انتهت صلاحية الرابط المؤقت",
+  invalid_input: "رابط أو اسم مستخدم غير صالح",
+  provider_unavailable: "المزود غير متاح مؤقتاً",
+  provider_error: "خطأ من المزود",
+};
+
+export function formatFailureReasonLabel(reason?: string): string {
+  if (!reason) return "";
+  return REASON_LABELS[reason] || reason;
+}
 
 export function formatActivityTypeLabel(type: ActivityExportType): string {
   return TYPE_LABELS[type] || type;
@@ -89,6 +108,7 @@ export function buildActivityCsv(items: ActivityExportItem[]): string {
     "النوع",
     "العنوان",
     "الحالة",
+    "السبب",
     "الرابط",
     "المعرف",
     "الطابع الزمني (UTC)",
@@ -101,6 +121,7 @@ export function buildActivityCsv(items: ActivityExportItem[]): string {
       formatActivityTypeLabel(item.type),
       resolveExportTitle(item),
       item.success ? "ناجح" : "فشل",
+      item.success ? "" : formatFailureReasonLabel(item.reason),
       item.url || "",
       item.id,
       iso,
@@ -137,6 +158,8 @@ export function buildActivityJson(
         title: resolveExportTitle(item),
         status: item.success ? "success" : "failed",
         success: item.success,
+        reason: item.success ? null : item.reason || null,
+        reasonLabel: item.success ? null : formatFailureReasonLabel(item.reason) || null,
         url: item.url || null,
         date,
         time24,

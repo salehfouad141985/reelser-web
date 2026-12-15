@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { MediaResult } from "@/lib/instagramExtractor";
 import { requestExtract } from "@/lib/extractClient";
 import { cleanInstagramInput, validateClientInput } from "@/lib/inputCleaner";
+import { trackEvent } from "@/lib/analytics";
 import { Clipboard, Download, Loader2, Sparkles, X, Video, Image as ImageIcon, Music, UserCheck, AlertCircle } from "lucide-react";
 
 const MediaCard = dynamic(() => import("./MediaCard").then(module => module.MediaCard));
@@ -25,7 +26,7 @@ export function HeroSection({
   customDescription,
 }: HeroSectionProps) {
   const { maintenance } = useSiteSettings();
-  const { t, isRtl } = useLanguage();
+  const { locale, t, isRtl } = useLanguage();
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [url, setUrl] = useState(initialUrl);
   const autoTriggeredRef = useRef(false);
@@ -61,15 +62,29 @@ export function HeroSection({
     setError(null);
     setMediaResult(null);
 
+    trackEvent("extract_start", { media_tab: resolvedTab, locale, trigger_source: "auto_url" });
     requestExtract(candidate, resolvedTab, t("Download failed. Try again."), undefined, undefined, controller.signal)
       .then((result) => {
         if (searchRequest.current === controller && !controller.signal.aborted) {
           setMediaResult(result);
+          trackEvent("extract_success", {
+            media_tab: resolvedTab,
+            locale,
+            result_type: result.isProfile ? "profile" : result.formats[0]?.type || "media",
+            formats_count: result.formats.length,
+            trigger_source: "auto_url",
+          });
         }
       })
       .catch((err) => {
         if (searchRequest.current !== controller || controller.signal.aborted) return;
         setError((err instanceof Error ? t(err.message) : "") || t("Download failed. Try again."));
+        trackEvent("extract_error", {
+          media_tab: resolvedTab,
+          locale,
+          error_category: "server_error",
+          trigger_source: "auto_url",
+        });
       })
       .finally(() => {
         if (searchRequest.current === controller) {
@@ -77,7 +92,7 @@ export function HeroSection({
           setLoading(false);
         }
       });
-  }, [initialUrl, initialTab, maintenance, t]);
+  }, [initialUrl, initialTab, locale, maintenance, t]);
 
   const cancelSearch = () => {
     searchRequest.current?.abort();
@@ -129,6 +144,12 @@ export function HeroSection({
     const check = validateClientInput(url);
     if (!check.ok) {
       cancelSearch();
+      trackEvent("extract_error", {
+        media_tab: activeTab,
+        locale,
+        error_category: check.reason,
+        trigger_source: "manual",
+      });
       if (check.reason === "other_platform") {
         setError(
           isRtl
@@ -157,15 +178,31 @@ export function HeroSection({
     setError(null);
     setMediaResult(null);
 
+    trackEvent("extract_start", { media_tab: activeTab, locale, trigger_source: "manual" });
     try {
       const result = await requestExtract(cleanedInput, activeTab, t("Download failed. Try again."), undefined, undefined, controller.signal);
-      if (searchRequest.current === controller && !controller.signal.aborted) setMediaResult(result);
+      if (searchRequest.current === controller && !controller.signal.aborted) {
+        setMediaResult(result);
+        trackEvent("extract_success", {
+          media_tab: activeTab,
+          locale,
+          result_type: result.isProfile ? "profile" : result.formats[0]?.type || "media",
+          formats_count: result.formats.length,
+          trigger_source: "manual",
+        });
+      }
     } catch (err) {
       if (searchRequest.current !== controller || controller.signal.aborted) return;
       setError(
         (err instanceof Error ? t(err.message) : "") ||
           t("Download failed. Try again.")
       );
+      trackEvent("extract_error", {
+        media_tab: activeTab,
+        locale,
+        error_category: "server_error",
+        trigger_source: "manual",
+      });
     } finally {
       if (searchRequest.current === controller) { searchRequest.current = null; setLoading(false); }
     }

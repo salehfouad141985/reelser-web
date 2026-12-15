@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { recordDownloadStat } from "@/lib/adminStore";
+import { classifyActivityFailure, recordDownloadStat } from "@/lib/adminStore";
 import { acquireLease, DOWNLOAD_CONCURRENCY, errorResponse, RequestError, servicePolicy } from "@/lib/requestPolicy";
 import { readTicket } from "@/lib/mediaTickets";
 import { fetchMedia, fetchMediaStream, mediaKind } from "@/lib/safeMedia";
@@ -89,9 +89,6 @@ export async function GET(req: NextRequest) {
     if (openedStream) {
       await openedStream.cancel().catch(() => {});
     }
-    if (shouldRecordStat) {
-      await recordDownloadStat(type, false, attemptTime, targetUrl);
-    }
     const failure = signal.aborted
       ? new RequestError(
           signal.reason instanceof Error && signal.reason.name === "TimeoutError"
@@ -100,6 +97,9 @@ export async function GET(req: NextRequest) {
           signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? 504 : 499
         )
       : error;
+    if (shouldRecordStat) {
+      await recordDownloadStat(type, false, attemptTime, targetUrl, classifyActivityFailure(failure));
+    }
     const response = errorResponse(failure);
     attempt.failure(stage, error, signal, response.status);
     response.headers.set("X-Request-Id", attempt.operationId);

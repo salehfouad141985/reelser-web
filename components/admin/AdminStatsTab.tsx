@@ -21,7 +21,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import type { ActivityExportFormat } from "@/lib/activityExport";
+import { formatFailureReasonLabel, type ActivityExportFormat } from "@/lib/activityExport";
 import {
   formatActivityTitle,
   formatExactActivityTime,
@@ -443,6 +443,14 @@ export function AdminStatsTab({
                     >
                       {act.success ? "ناجح ✓" : "فشل ✕"}
                     </span>
+                    {!act.success && act.reason && (
+                      <span
+                        title={act.reason}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25"
+                      >
+                        {formatFailureReasonLabel(act.reason)}
+                      </span>
+                    )}
 
                     <div
                       dir="ltr"

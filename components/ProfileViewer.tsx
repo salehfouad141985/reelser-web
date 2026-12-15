@@ -1,6 +1,7 @@
 "use client";
 
 import { saveMedia } from "@/lib/downloadClient";
+import { trackEvent } from "@/lib/analytics";
 import { mergeProfileItems, requestProfilePage, type Section } from "@/lib/profileClient";
 import React, { useState, useEffect, useRef } from "react";
 import { ProfileData } from "@/lib/instagramExtractor";
@@ -27,7 +28,7 @@ interface ProfileViewerProps {
 
 export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
   const [profile, setProfile] = useState(initialProfile);
-  const { t, isRtl } = useLanguage();
+  const { locale, t, isRtl } = useLanguage();
   const [activeTab, setActiveTab] = useState<"posts" | "stories" | "highlights" | "reels">(
     profile.initialSection || (profile.stories.length > 0 ? "stories" : "posts")
   );
@@ -115,6 +116,8 @@ export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
   }, [zoomModalOpen]);
 
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const downloadingLabel = downloadProgress !== null ? `${downloadProgress}%` : t("Downloading...");
   const downloadPending = useRef(false);
 
   const handleDownload = async (downloadUrl: string, filename: string, _ext = "jpg") => {
@@ -122,9 +125,23 @@ export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
     downloadPending.current = true;
     setDownloadError(null);
     setDownloadingId(downloadUrl);
-    try { await saveMedia(downloadUrl, `${filename}.${_ext}`); }
-    catch (error) { setDownloadError(t(error instanceof Error ? error.message : "Download failed")); }
-    finally { downloadPending.current = false; setDownloadingId(null); }
+    setDownloadProgress(null);
+    const formatType = _ext === "mp4" ? "video" : _ext === "mp3" ? "audio" : "image";
+    trackEvent("download_click", {
+      format_type: formatType,
+      format_ext: _ext,
+      locale,
+      source_view: "profile",
+    });
+    try {
+      await saveMedia(downloadUrl, `${filename}.${_ext}`, (pct) => setDownloadProgress(pct));
+      trackEvent("download_success", { format_type: formatType, format_ext: _ext, locale, source_view: "profile" });
+    }
+    catch (error) {
+      setDownloadError(t(error instanceof Error ? error.message : "Download failed"));
+      trackEvent("download_error", { format_type: formatType, format_ext: _ext, locale, source_view: "profile" });
+    }
+    finally { downloadPending.current = false; setDownloadingId(null); setDownloadProgress(null); }
   };
 
   return (
@@ -364,7 +381,7 @@ export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
                       <Download className="w-4 h-4" />
                       <span>
                         {downloadingId === item.downloadUrl
-                          ? (t("Downloading..."))
+                          ? downloadingLabel
                           : (t("btnDownload"))}
                       </span>
                     </button>
@@ -429,7 +446,7 @@ export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
                       className="w-full py-2.5 px-4 rounded-xl font-black text-xs text-white bg-[#00d084] hover:bg-emerald-600 shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
-                      <span>{t(downloadingId === story.downloadUrl ? "Downloading..." : "btnDownload")}</span>
+                      <span>{downloadingId === story.downloadUrl ? downloadingLabel : t("btnDownload")}</span>
                     </button>
                   </div>
                 </div>
@@ -571,7 +588,7 @@ export function ProfileViewer({ profile: initialProfile }: ProfileViewerProps) {
                       className="w-full py-2.5 px-4 rounded-xl font-black text-xs text-white bg-[#00d084] hover:bg-emerald-600 shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
-                      <span>{t(downloadingId === item.downloadUrl ? "Downloading..." : "btnDownload")}</span>
+                      <span>{downloadingId === item.downloadUrl ? downloadingLabel : t("btnDownload")}</span>
                     </button>
                   </div>
                 </div>

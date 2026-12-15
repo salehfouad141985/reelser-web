@@ -36,15 +36,16 @@ test("buildActivityCsv emits UTF-8 BOM, Arabic headers, and sanitized rows", () 
       url: "=HYPERLINK(\"https://evil.test\")",
       timestamp: "2026-12-12T22:29:51.000Z",
       success: false,
+      reason: "no_public_media",
     },
   ]);
 
   assert.equal(csv.startsWith("\uFEFF"), true);
   const lines = csv.slice(1).split("\r\n");
   assert.equal(lines.length, 3);
-  assert.match(lines[0], /^التاريخ,الوقت \(24h\),النوع,العنوان,الحالة,الرابط,المعرف,الطابع الزمني \(UTC\)$/);
-  assert.match(lines[1], /تحميل فيديو MP4,تحميل فيديو MP4,ناجح,https:\/\/www\.instagram\.com\/reel\/ABC123\/,act-1,2026-12-12T22:40:49\.000Z$/);
-  assert.match(lines[2], /استخراج بيانات الرابط,محاولة فحص واستخراج رابط,فشل,"'=HYPERLINK\(""https:\/\/evil\.test""\)",act-2,2026-12-12T22:29:51\.000Z$/);
+  assert.match(lines[0], /^التاريخ,الوقت \(24h\),النوع,العنوان,الحالة,السبب,الرابط,المعرف,الطابع الزمني \(UTC\)$/);
+  assert.match(lines[1], /تحميل فيديو MP4,تحميل فيديو MP4,ناجح,,https:\/\/www\.instagram\.com\/reel\/ABC123\/,act-1,2026-12-12T22:40:49\.000Z$/);
+  assert.match(lines[2], /استخراج بيانات الرابط,محاولة فحص واستخراج رابط,فشل,لا توجد وسائط عامة متاحة,"'=HYPERLINK\(""https:\/\/evil\.test""\)",act-2,2026-12-12T22:29:51\.000Z$/);
 });
 
 test("buildActivityJson produces structured export with metadata and summary", () => {

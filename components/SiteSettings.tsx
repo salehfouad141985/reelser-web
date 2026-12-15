@@ -158,9 +158,13 @@ function AdSenseUnit({ client, slot }: { client: string; slot: string }) {
   }, [client, slot]);
 
   return (
-    <div className="w-full max-w-5xl mx-auto my-3 min-h-[90px] overflow-hidden text-center">
+    <div
+      aria-label="Advertisement"
+      className="w-full max-w-5xl mx-auto my-3 min-h-[100px] sm:min-h-[90px] overflow-hidden text-center"
+    >
       <ins
         className="adsbygoogle block"
+        style={{ display: "block", minHeight: 90 }}
         data-ad-client={client}
         data-ad-slot={slot}
         data-ad-format="auto"

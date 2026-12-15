@@ -5,6 +5,7 @@ export interface ActivityItem {
   url?: string;
   timestamp: string;
   success: boolean;
+  reason?: string;
 }
 
 export interface AdminData {

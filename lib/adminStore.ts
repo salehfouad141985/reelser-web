@@ -10,6 +10,7 @@ export interface ActivityItem {
   url?: string;
   timestamp: string;
   success: boolean;
+  reason?: string;
 }
 
 export interface AdminSettings {
@@ -83,6 +84,50 @@ function sanitizeActivityUrl(value?: unknown): string | undefined {
   return cleaned ? cleaned.slice(0, 500) : undefined;
 }
 
+function sanitizeActivityReason(value?: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const cleaned = value.replace(/[\r\n\t\0]+/g, " ").replace(/https?:\/\/\S+/gi, "").trim();
+  return cleaned ? cleaned.slice(0, 80) : undefined;
+}
+
+export function classifyActivityFailure(error: unknown): string {
+  const status =
+    error && typeof error === "object" && "status" in error && typeof (error as { status?: unknown }).status === "number"
+      ? (error as { status: number }).status
+      : undefined;
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (name === "TimeoutError" || status === 504 || message.includes("timed out") || message.includes("timeout")) {
+    return "timeout";
+  }
+  if (name === "AbortError" || status === 499 || message.includes("cancel")) {
+    return "cancelled";
+  }
+  if (status === 403 || message.includes("private") || message.includes("public profiles")) {
+    return "private_or_restricted";
+  }
+  if (status === 429 || message.includes("too many") || message.includes("busy")) {
+    return "rate_limited";
+  }
+  if (status === 415 || message.includes("not a video") || message.includes("not supported")) {
+    return "unsupported_media";
+  }
+  if (status === 410 || message.includes("expired")) {
+    return "link_expired";
+  }
+  if (status === 422 || message.includes("no public media")) {
+    return "no_public_media";
+  }
+  if (status === 400) {
+    return "invalid_input";
+  }
+  if (status === 503 || message.includes("unavailable")) {
+    return "provider_unavailable";
+  }
+  return status ? `http_${status}` : "provider_error";
+}
+
 function minimizeActivities(activities: ActivityItem[]): ActivityItem[] {
   const cutoff = Date.now() - ACTIVITY_LOG_RETENTION_DAYS * 86_400_000;
   return activities
@@ -90,6 +135,7 @@ function minimizeActivities(activities: ActivityItem[]): ActivityItem[] {
     .slice(0, ACTIVITY_LOG_MAX_ENTRIES)
     .map((entry) => {
       const cleanUrl = sanitizeActivityUrl(entry.url);
+      const cleanReason = entry.success ? undefined : sanitizeActivityReason(entry.reason);
       return {
         ...entry,
         title:
@@ -97,6 +143,7 @@ function minimizeActivities(activities: ActivityItem[]): ActivityItem[] {
             ? activityTitle(entry.type)
             : entry.title,
         ...(cleanUrl ? { url: cleanUrl } : {}),
+        ...(cleanReason ? { reason: cleanReason } : {}),
         timestamp: new Date(activityTimestamp(entry.timestamp)).toISOString(),
       };
     });
@@ -214,26 +261,34 @@ export function updateAdminSettings(partial: Partial<AdminSettings>) {
   });
 }
 
-export async function recordExtractionStat(success: boolean, timestamp?: string, url?: string) {
-  await recordActivity("extract", success, timestamp, url);
+export async function recordExtractionStat(
+  success: boolean,
+  timestamp?: string,
+  url?: string,
+  reason?: string
+) {
+  await recordActivity("extract", success, timestamp, url, reason);
 }
 export async function recordDownloadStat(
   type: "video" | "audio" | "image",
   success = true,
   timestamp?: string,
-  url?: string
+  url?: string,
+  reason?: string
 ) {
-  await recordActivity(type, success, timestamp, url);
+  await recordActivity(type, success, timestamp, url, reason);
 }
 async function recordActivity(
   type: ActivityItem["type"],
   success: boolean,
   attemptTimestamp?: string,
-  url?: string
+  url?: string,
+  reason?: string
 ) {
   // Telemetry must never turn a completed transfer into a failed one.
   try {
     const cleanUrl = sanitizeActivityUrl(url);
+    const cleanReason = success ? undefined : sanitizeActivityReason(reason);
     await change((data) => {
       const stats = data.stats;
       if (type === "extract") {
@@ -254,6 +309,7 @@ async function recordActivity(
           success,
           title: activityTitle(type),
           ...(cleanUrl ? { url: cleanUrl } : {}),
+          ...(cleanReason ? { reason: cleanReason } : {}),
           timestamp: attemptTimestamp || stats.lastUpdated,
         },
         ...stats.recentActivities,
