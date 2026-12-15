@@ -16,7 +16,7 @@ const CONTENT_LAST_UPDATED = new Date("2026-10-28");
 const PAGE_LAST_UPDATED: Record<string, Date> = {
   "/terms": new Date("2026-09-28"),
   "/dmca": new Date("2026-09-28"),
-  "/privacy": new Date("2026-11-16"),
+  "/privacy": new Date("2026-12-15"),
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -5,11 +5,13 @@ import { Sliders, CheckCircle, AlertTriangle, Save, RefreshCw } from "lucide-rea
 
 interface AdminSettingsTabProps {
   maintenanceMode: boolean;
+  gaMeasurementId: string;
   maxPerHour: number;
   activeRateLimitIps: number;
   saveMessage: string | null;
   saveError: string | null;
   onMaintenanceChange: (v: boolean) => void;
+  onGaMeasurementIdChange: (v: string) => void;
   onMaxPerHourChange: (v: number) => void;
   onSave: () => void;
   onResetRateLimits: () => void;
@@ -17,11 +19,13 @@ interface AdminSettingsTabProps {
 
 export function AdminSettingsTab({
   maintenanceMode,
+  gaMeasurementId,
   maxPerHour,
   activeRateLimitIps,
   saveMessage,
   saveError,
   onMaintenanceChange,
+  onGaMeasurementIdChange,
   onMaxPerHourChange,
   onSave,
   onResetRateLimits,
@@ -52,6 +56,30 @@ export function AdminSettingsTab({
             <span>{saveError}</span>
           </div>
         )}
+
+        <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/30 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-bold text-white">ربط Google Analytics 4 (GA4)</span>
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                gaMeasurementId.trim() ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-400"
+              }`}
+            >
+              {gaMeasurementId.trim() ? "مرتبط" : "غير مفعّل"}
+            </span>
+          </div>
+          <p className="text-slate-400 text-xs">
+            أدخل معرّف Google Tag أو القياس من Google Analytics (مثل <code className="text-blue-300">GTM-57CHTZ67</code> أو <code className="text-blue-300">G-XXXXXXXXXX</code>) لتفعيل تتبع الزيارات وتنقلات الصفحات تلقائياً (تُستثنى لوحة الإدارة تلقائياً).
+          </p>
+          <input
+            type="text"
+            dir="ltr"
+            value={gaMeasurementId}
+            onChange={(e) => onGaMeasurementIdChange(e.target.value)}
+            placeholder="GTM-57CHTZ67 أو G-XXXXXXXXXX"
+            className="w-full max-w-sm px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+          />
+        </div>
 
         <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60 flex items-center justify-between">
           <div>

@@ -53,8 +53,9 @@ export default function ReelserAdminPage() {
   const [isClearingLogs, setIsClearingLogs] = useState(false);
   const [copiedActivityId, setCopiedActivityId] = useState<string | null>(null);
 
-  // Settings & AdSense form
+  // Settings, Analytics & AdSense form
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [gaMeasurementId, setGaMeasurementId] = useState("");
   const [maxPerHour, setMaxPerHour] = useState(60);
   const [adsenseClientId, setAdsenseClientId] = useState("");
   const [adTopEnabled, setAdTopEnabled] = useState(false);
@@ -94,6 +95,7 @@ export default function ReelserAdminPage() {
         setData(json);
         if (syncForm) {
           setMaintenanceMode(json.settings.maintenance_mode);
+          setGaMeasurementId(json.settings.ga_measurement_id || "");
           setMaxPerHour(json.settings.max_downloads_per_ip_hour);
           setAdsenseClientId(json.settings.adsense_client_id || "");
           setAdTopEnabled(json.settings.ad_top_banner_enabled);
@@ -221,6 +223,7 @@ export default function ReelserAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           maintenance_mode: maintenanceMode,
+          ga_measurement_id: gaMeasurementId,
           max_downloads_per_ip_hour: maxPerHour,
           adsense_client_id: adsenseClientId,
           ad_top_banner_enabled: adTopEnabled,
@@ -637,11 +640,13 @@ export default function ReelserAdminPage() {
         {activeTab === "settings" && (
           <AdminSettingsTab
             maintenanceMode={maintenanceMode}
+            gaMeasurementId={gaMeasurementId}
             maxPerHour={maxPerHour}
             activeRateLimitIps={data?.system?.activeRateLimitIps ?? 0}
             saveMessage={saveMessage}
             saveError={saveError}
             onMaintenanceChange={setMaintenanceMode}
+            onGaMeasurementIdChange={setGaMeasurementId}
             onMaxPerHourChange={setMaxPerHour}
             onSave={handleSaveSettings}
             onResetRateLimits={handleResetRateLimits}

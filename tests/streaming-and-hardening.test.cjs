@@ -149,3 +149,54 @@ test("AdSense publisher and slot IDs are strictly validated and exposed to publi
   assert.equal(publicSettings.adsenseClient, "ca-pub-1234567890123456");
   assert.equal(publicSettings.slots.top, "1234567890");
 });
+
+test("Google Analytics 4 measurement ID is strictly validated and exposed to public site-settings", async () => {
+  const token = await admin.createAdminToken();
+  const { POST } = require("../app/api/admin/settings/route.ts");
+  const { GET } = require("../app/api/site-settings/route.ts");
+
+  for (const invalid of ["UA-123456-1", "G-BAD!", "G-123", "<script>alert(1)</script>"]) {
+    const res = await POST(
+      new NextRequest("https://reelser.com/api/admin/settings", {
+        method: "POST",
+        headers: {
+          origin: "https://reelser.com",
+          cookie: `reelser_admin_session=${token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ ga_measurement_id: invalid }),
+      })
+    );
+    assert.equal(res.status, 400);
+  }
+
+  const validGtm = await POST(
+    new NextRequest("https://reelser.com/api/admin/settings", {
+      method: "POST",
+      headers: {
+        origin: "https://reelser.com",
+        cookie: `reelser_admin_session=${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ ga_measurement_id: "gtm-57chtz67" }),
+    })
+  );
+  assert.equal(validGtm.status, 200);
+  assert.equal((await (await GET()).json()).gaMeasurementId, "GTM-57CHTZ67");
+
+  const valid = await POST(
+    new NextRequest("https://reelser.com/api/admin/settings", {
+      method: "POST",
+      headers: {
+        origin: "https://reelser.com",
+        cookie: `reelser_admin_session=${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ ga_measurement_id: "g-ab12cd34ef" }),
+    })
+  );
+  assert.equal(valid.status, 200);
+
+  const publicSettings = await (await GET()).json();
+  assert.equal(publicSettings.gaMeasurementId, "G-AB12CD34EF");
+});

@@ -86,6 +86,14 @@ export async function POST(req: NextRequest) {
         update[key] = body[key];
       }
     }
+    if ("ga_measurement_id" in body) {
+      if (typeof body.ga_measurement_id !== "string") throw new RequestError("Invalid Google Tag / Analytics ID");
+      const trimmed = body.ga_measurement_id.trim().toUpperCase();
+      if (trimmed && !/^(?:G|GTM)-[A-Z0-9]{6,20}$/.test(trimmed)) {
+        throw new RequestError("Google Tag ID must match G-XXXXXXXXXX or GTM-XXXXXXXX");
+      }
+      update.ga_measurement_id = trimmed;
+    }
     if ("adsense_client_id" in body) {
       if (typeof body.adsense_client_id !== "string") throw new RequestError("Invalid AdSense client ID");
       const trimmed = body.adsense_client_id.trim();

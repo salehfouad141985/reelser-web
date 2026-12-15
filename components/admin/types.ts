@@ -12,6 +12,7 @@ export interface AdminData {
   user: { username: string; role: string };
   settings: {
     maintenance_mode: boolean;
+    ga_measurement_id?: string;
     adsense_client_id?: string;
     ad_top_banner_enabled: boolean;
     ad_top_banner_code: string;

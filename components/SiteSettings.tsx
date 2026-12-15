@@ -1,11 +1,20 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import Script from "next/script";
 
 type AdPosition = "top" | "results" | "bottom";
 
+const GOOGLE_TAG_PATTERN = /^(?:G|GTM)-[A-Z0-9]{6,20}$/;
+const DEFAULT_GOOGLE_TAG_ID = (
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "GTM-57CHTZ67"
+)
+  .trim()
+  .toUpperCase();
+
 interface Settings {
   maintenance: boolean;
+  gaMeasurementId?: string;
   adsenseClient?: string;
   slots?: Partial<Record<AdPosition, string>>;
   banners: Partial<Record<AdPosition, string>>;
@@ -14,13 +23,29 @@ interface Settings {
 declare global {
   interface Window {
     adsbygoogle?: unknown[];
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
-const Context = createContext<Settings>({ maintenance: false, adsenseClient: "", slots: {}, banners: {} });
+const Context = createContext<Settings>({
+  maintenance: false,
+  gaMeasurementId: DEFAULT_GOOGLE_TAG_ID,
+  adsenseClient: "",
+  slots: {},
+  banners: {},
+});
 
 export function SiteSettings({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<Settings>({ maintenance: false, adsenseClient: "", slots: {}, banners: {} });
+  const pathname = usePathname();
+  const initialGaPathRef = useRef<string | null>(null);
+  const [settings, setSettings] = useState<Settings>({
+    maintenance: false,
+    gaMeasurementId: GOOGLE_TAG_PATTERN.test(DEFAULT_GOOGLE_TAG_ID) ? DEFAULT_GOOGLE_TAG_ID : "",
+    adsenseClient: "",
+    slots: {},
+    banners: {},
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,22 +53,79 @@ export function SiteSettings({ children }: { children: React.ReactNode }) {
       .then((response) => response.json())
       .then((payload) => {
         if (payload && typeof payload === "object") {
-          setSettings({
+          setSettings((prev) => ({
             maintenance: Boolean(payload.maintenance),
+            gaMeasurementId:
+              typeof payload.gaMeasurementId === "string"
+                ? payload.gaMeasurementId
+                : prev.gaMeasurementId,
             adsenseClient: typeof payload.adsenseClient === "string" ? payload.adsenseClient : "",
             slots: payload.slots && typeof payload.slots === "object" ? payload.slots : {},
             banners: payload.banners && typeof payload.banners === "object" ? payload.banners : {},
-          });
+          }));
         }
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
 
-  const hasValidClient = Boolean(settings.adsenseClient && /^ca-pub-\d{10,20}$/.test(settings.adsenseClient));
+  const isAdminRoute = Boolean(pathname && pathname.startsWith("/admin"));
+  const tagId = (settings.gaMeasurementId || "").trim().toUpperCase();
+  const hasValidGoogleTag = Boolean(!isAdminRoute && GOOGLE_TAG_PATTERN.test(tagId));
+  const isGtmContainer = tagId.startsWith("GTM-");
+  const hasValidClient = Boolean(
+    !isAdminRoute && settings.adsenseClient && /^ca-pub-\d{10,20}$/.test(settings.adsenseClient)
+  );
+
+  // Track client-side SPA route transitions without duplicating the initial load.
+  useEffect(() => {
+    if (!hasValidGoogleTag || !pathname) return;
+    if (initialGaPathRef.current === null) {
+      initialGaPathRef.current = pathname;
+      return;
+    }
+    if (initialGaPathRef.current === pathname) return;
+    initialGaPathRef.current = pathname;
+    if (typeof window === "undefined") return;
+    if (isGtmContainer) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event: "page_view", page_path: pathname });
+    } else if (typeof window.gtag === "function") {
+      window.gtag("config", tagId, { page_path: pathname });
+    }
+  }, [hasValidGoogleTag, isGtmContainer, pathname, tagId]);
+
+  const googleTagSrc = isGtmContainer
+    ? `https://www.googletagmanager.com/gtm.js?id=${tagId}`
+    : `https://www.googletagmanager.com/gtag/js?id=${tagId}`;
+
+  const googleTagInit = isGtmContainer
+    ? `window.dataLayer = window.dataLayer || [];
+window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+function gtag(){dataLayer.push(arguments);}
+window.gtag = gtag;
+gtag('js', new Date());`
+    : `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+window.gtag = gtag;
+gtag('js', new Date());
+gtag('config', '${tagId}', { anonymize_ip: true });`;
 
   return (
     <Context.Provider value={settings}>
+      {hasValidGoogleTag && (
+        <>
+          <Script
+            id="reelser-google-tag-loader"
+            async
+            strategy="afterInteractive"
+            src={googleTagSrc}
+          />
+          <Script id="reelser-google-tag-init" strategy="afterInteractive">
+            {googleTagInit}
+          </Script>
+        </>
+      )}
       {!settings.maintenance && hasValidClient && (
         <Script
           id="reelser-adsense-script"
