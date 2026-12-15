@@ -42,7 +42,7 @@ export interface AdminStats {
 
 const DEFAULT_SETTINGS: AdminSettings = {
   maintenance_mode: false,
-  ga_measurement_id: "GTM-57CHTZ67",
+  ga_measurement_id: "GTM-PWGTS24D",
   adsense_client_id: "",
   ad_top_banner_enabled: false,
   ad_top_banner_code: "",

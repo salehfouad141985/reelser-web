@@ -69,14 +69,14 @@ export function AdminSettingsTab({
             </span>
           </div>
           <p className="text-slate-400 text-xs">
-            أدخل معرّف Google Tag أو القياس من Google Analytics (مثل <code className="text-blue-300">GTM-57CHTZ67</code> أو <code className="text-blue-300">G-XXXXXXXXXX</code>) لتفعيل تتبع الزيارات وتنقلات الصفحات تلقائياً (تُستثنى لوحة الإدارة تلقائياً).
+            أدخل معرّف Google Tag أو القياس من Google Analytics (مثل <code className="text-blue-300">GTM-PWGTS24D</code> أو <code className="text-blue-300">G-XXXXXXXXXX</code>) لتفعيل تتبع الزيارات وتنقلات الصفحات تلقائياً (تُستثنى لوحة الإدارة تلقائياً).
           </p>
           <input
             type="text"
             dir="ltr"
             value={gaMeasurementId}
             onChange={(e) => onGaMeasurementIdChange(e.target.value)}
-            placeholder="GTM-57CHTZ67 أو G-XXXXXXXXXX"
+            placeholder="GTM-PWGTS24D أو G-XXXXXXXXXX"
             className="w-full max-w-sm px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>

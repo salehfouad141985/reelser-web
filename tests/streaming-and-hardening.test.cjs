@@ -178,11 +178,11 @@ test("Google Analytics 4 measurement ID is strictly validated and exposed to pub
         cookie: `reelser_admin_session=${token}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ ga_measurement_id: "gtm-57chtz67" }),
+      body: JSON.stringify({ ga_measurement_id: "gtm-pwgts24d" }),
     })
   );
   assert.equal(validGtm.status, 200);
-  assert.equal((await (await GET()).json()).gaMeasurementId, "GTM-57CHTZ67");
+  assert.equal((await (await GET()).json()).gaMeasurementId, "GTM-PWGTS24D");
 
   const valid = await POST(
     new NextRequest("https://reelser.com/api/admin/settings", {

@@ -7,7 +7,7 @@ type AdPosition = "top" | "results" | "bottom";
 
 const GOOGLE_TAG_PATTERN = /^(?:G|GTM)-[A-Z0-9]{6,20}$/;
 const DEFAULT_GOOGLE_TAG_ID = (
-  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "GTM-57CHTZ67"
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "GTM-PWGTS24D"
 )
   .trim()
   .toUpperCase();
