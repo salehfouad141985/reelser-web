@@ -39,6 +39,7 @@ export function cleanInstagramInput(raw: string): string {
 export type ClientInputCheck =
   | { ok: true; cleaned: string }
   | { ok: false; reason: "other_platform"; platform: string }
+  | { ok: false; reason: "audio_library_page" }
   | { ok: false; reason: "spaces_in_username" };
 
 export function validateClientInput(raw: string): ClientInputCheck {
@@ -49,6 +50,12 @@ export function validateClientInput(raw: string): ClientInputCheck {
     if (item.pattern.test(cleaned)) {
       return { ok: false, reason: "other_platform", platform: item.name };
     }
+  }
+
+  // Instagram Audio Library pages (/reels/audio/<id>) cannot be downloaded directly;
+  // users need to paste a Reel link that uses that audio to extract MP3.
+  if (/^https?:\/\/(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/(?:reels\/)?audio\/\d+/i.test(cleaned)) {
+    return { ok: false, reason: "audio_library_page" };
   }
 
   // User typed a display name with spaces (e.g. "Leonela celi" or "Dana Egyptian @")

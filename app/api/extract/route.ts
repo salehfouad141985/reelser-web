@@ -18,6 +18,12 @@ export async function POST(req: NextRequest) {
     if (typeof body.url !== "string" || body.url.length > 2048 || !isValidInstagramUrl(body.url)) {
       throw new RequestError("Please enter a valid Instagram URL or @username / أدخل رابط إنستغرام أو اسم حساب صالح");
     }
+    if (/^https?:\/\/(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/(?:reels\/)?audio\/\d+/i.test(body.url.trim())) {
+      throw new RequestError(
+        "Instagram Audio library pages are not directly downloadable. Paste a Reel link using this audio to download MP3. / الصق رابط ريلز يستخدم هذا الصوت لتحميله بصيغة MP3",
+        400
+      );
+    }
     requestedUrl = body.url.trim().slice(0, 500);
     const username = extractInstagramUsername(body.url);
     const input = body.tab === "story" && username ? `https://www.instagram.com/stories/${username}/` : body.url;

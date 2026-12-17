@@ -2,6 +2,7 @@ import type { MediaResult } from "./instagramExtractor";
 
 const MAX_CACHE_ENTRIES = 200;
 const DEFAULT_TTL_MS = 180_000; // 3 minutes — well within signed CDN URL lifetime
+const INSTAGRAM_HOSTS = new Set(["instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am"]);
 const TRACKING_QUERY_PARAMS = new Set([
   "igsh",
   "igshid",
@@ -32,9 +33,9 @@ function cloneResult(result: MediaResult): MediaResult {
 
 /**
  * Builds a canonical cache key for an Instagram extraction input.
- * Strips tracking query parameters (igsh, utm_*, fbclid, hl) and normalizes
- * case/trailing slashes so repeated requests for the same Reel, Post, Story,
- * or @username hit the short-lived cache.
+ * Strips all query parameters on canonical Instagram hosts (including random
+ * 4-letter share tracking params like fqnt/avpt/lqvp/bqrl/hvrq) and normalizes
+ * host/case/trailing slashes so repeated requests hit the short-lived cache.
  */
 export function normalizeExtractCacheKey(
   input: string,
@@ -47,18 +48,24 @@ export function normalizeExtractCacheKey(
 
   try {
     const parsed = new URL(raw);
-    const host = parsed.hostname.toLowerCase().replace(/^m\./, "www.");
+    const rawHost = parsed.hostname.toLowerCase();
+    const host = rawHost.replace(/^m\./, "www.");
     const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
-    // Keep only non-tracking query parameters (sorted for stability).
-    const keptParams: [string, string][] = [];
-    for (const [k, v] of parsed.searchParams.entries()) {
-      const lowerKey = k.toLowerCase();
-      if (lowerKey.startsWith("utm_") || TRACKING_QUERY_PARAMS.has(lowerKey)) continue;
-      keptParams.push([lowerKey, v]);
+    if (INSTAGRAM_HOSTS.has(rawHost)) {
+      const canonicalHost = rawHost === "instagr.am" ? "www.instagram.com" : host;
+      normalizedTarget = `https://${canonicalHost}${pathname}`;
+    } else {
+      // Keep only non-tracking query parameters (sorted for stability).
+      const keptParams: [string, string][] = [];
+      for (const [k, v] of parsed.searchParams.entries()) {
+        const lowerKey = k.toLowerCase();
+        if (lowerKey.startsWith("utm_") || TRACKING_QUERY_PARAMS.has(lowerKey)) continue;
+        keptParams.push([lowerKey, v]);
+      }
+      keptParams.sort(([a], [b]) => a.localeCompare(b));
+      const qs = keptParams.length > 0 ? `?${new URLSearchParams(keptParams).toString()}` : "";
+      normalizedTarget = `https://${host}${pathname}${qs}`;
     }
-    keptParams.sort(([a], [b]) => a.localeCompare(b));
-    const qs = keptParams.length > 0 ? `?${new URLSearchParams(keptParams).toString()}` : "";
-    normalizedTarget = `https://${host}${pathname}${qs}`;
   } catch {
     // Plain @username or non-URL string
     normalizedTarget = raw.replace(/^@+/, "").toLowerCase();

@@ -1,5 +1,6 @@
 import { fetchMedia, mediaKind, validateMediaUrl } from "./safeMedia";
 import { SourceFetchError, sourceAttempt, type SourceStage } from "./sourceDiagnostics";
+import { RequestError } from "./requestPolicy";
 
 // Bounded source responses and real cancellation, including the response body.
 async function fetchSource(url: string, options: RequestInit): Promise<Response> {
@@ -96,6 +97,27 @@ export interface MediaResult {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isValidExternalMediaUrl(raw?: string | null): boolean {
+  if (!raw || typeof raw !== "string") return false;
+  try {
+    validateMediaUrl(raw.trim());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isRestrictedInstagramEmbedHtml(html: string): boolean {
+  if (!html) return false;
+  const hasVideo = /"video_url"\s*:\s*"https?:\\/i.test(html) || /EmbeddedMediaVideo/i.test(html);
+  if (hasVideo) return false;
+  return (
+    html.includes("WatchOnInstagram") ||
+    html.includes("Watch on Instagram") ||
+    html.includes("EmbedIsBroken")
+  );
 }
 
 function isTrustedInstagramOrigin(url: URL): boolean {
@@ -272,7 +294,11 @@ async function fetchPublicProfileMetadata(username: string, signal: AbortSignal)
     const { load } = await import("cheerio");
     const $ = load(html);
 
-    const rawAvatar = $(".profile__avatar-pic").attr("src") || "";
+    const rawAvatar = ($(".profile__avatar-pic").attr("src") || "").trim();
+    const validAvatar =
+      rawAvatar && !rawAvatar.includes("no-avatar") && isValidExternalMediaUrl(rawAvatar)
+        ? rawAvatar
+        : "";
     const postsCount = $(".profile__stats-posts").text().trim() || "";
     const followersCount = $(".profile__stats-followers").text().trim() || "";
     const followingCount = $(".profile__stats-follows").text().trim() || "";
@@ -297,13 +323,13 @@ async function fetchPublicProfileMetadata(username: string, signal: AbortSignal)
       } catch {}
     }
 
-    if (rawAvatar || followersCount) {
+    if (validAvatar || followersCount) {
 
       return {
         username: clean,
         fullName: nickname,
-        avatarUrl: rawAvatar,
-        hdAvatarUrl: rawAvatar,
+        avatarUrl: validAvatar,
+        hdAvatarUrl: validAvatar,
         postsCount: exactPosts || postsCount || "0",
         followersCount: exactFollowers || followersCount || "Public",
         followingCount: exactFollowing || followingCount || "Instagram",
@@ -461,6 +487,8 @@ export async function extractInstagramProfile(username: string, signal: AbortSig
         }
       }
     }
+    if (avatarUrl && !isValidExternalMediaUrl(avatarUrl)) avatarUrl = "";
+    if (hdAvatarUrl && !isValidExternalMediaUrl(hdAvatarUrl)) hdAvatarUrl = "";
     avatarUrl ||= "/icon.svg";
     const postsCount = publicMeta?.postsCount || directMeta?.postsCount || "0";
     const followersCount = publicMeta?.followersCount || directMeta?.followersCount || "Public";
@@ -468,7 +496,7 @@ export async function extractInstagramProfile(username: string, signal: AbortSig
     const biography = publicMeta?.biography || directMeta?.biography || `Instagram Creator @${clean}`;
     const isVerified = Boolean(directMeta?.isVerified || publicMeta?.isVerified);
 
-    const formats: MediaFormat[] = hdAvatarUrl && hdAvatarUrl !== "/icon.svg" ? [
+    const formats: MediaFormat[] = hdAvatarUrl && isValidExternalMediaUrl(hdAvatarUrl) ? [
       {
         formatId: "ig-avatar-hd",
         quality: "Profile picture (available quality)",
@@ -479,7 +507,7 @@ export async function extractInstagramProfile(username: string, signal: AbortSig
       },
     ] : [];
 
-    if (avatarUrl !== "/icon.svg" && avatarUrl !== hdAvatarUrl) {
+    if (avatarUrl !== "/icon.svg" && avatarUrl !== hdAvatarUrl && isValidExternalMediaUrl(avatarUrl)) {
       formats.push({
         formatId: "ig-avatar-sd",
         quality: "Standard Profile Picture (JPG)",
@@ -693,12 +721,21 @@ async function fetchRawSnapsave(
       })()
     : Promise.resolve<SnapsaveMediaItem[]>([]);
 
+  const embedResult = { restricted: false };
   const embedPromise = shouldTryEmbed
-    ? fetchInstagramEmbedFallback(fallbackShortcode!, signal)
+    ? fetchInstagramEmbedFallback(fallbackShortcode!, signal, embedResult)
     : Promise.resolve<SnapsaveMediaItem[]>([]);
 
   const [retryItems, embedItems] = await Promise.all([snapsaveRetryPromise, embedPromise]);
-  return retryItems.length > 0 ? retryItems : embedItems;
+  if (retryItems.length > 0) return retryItems;
+  if (embedItems.length > 0) return embedItems;
+  if (embedResult.restricted) {
+    throw new RequestError(
+      "This Instagram video is restricted by Instagram (login required / Watch on Instagram). / هذا الفيديو مقيّد من إنستغرام ويتطلب تسجيل الدخول",
+      403
+    );
+  }
+  return [];
 }
 
 async function fetchRawSnapsaveOnce(
@@ -749,22 +786,29 @@ async function fetchRawSnapsaveOnce(
     stage = "media";
     const $ = load(html);
     const media: SnapsaveMediaItem[] = [];
+    let skippedInvalidCount = 0;
 
     $(".download-items").each((i, el) => {
-      const thumb = $(el).find("img").attr("src");
+      const thumb = ($(el).find("img").attr("src") || "").trim();
       const isVideo = $(el).find(".icon-dlvideo").length > 0;
-      const downloadUrl = $(el).find(".download-items__btn a").attr("href");
-      if (downloadUrl && media.length < 100) {
+      const downloadUrl = ($(el).find(".download-items__btn a").attr("href") || "").trim();
+      if (!downloadUrl) return;
+      if (!isValidExternalMediaUrl(downloadUrl)) {
+        skippedInvalidCount++;
+        return;
+      }
+      if (media.length < 100) {
+        const safeThumb = isValidExternalMediaUrl(thumb) ? thumb : downloadUrl;
         media.push({
           url: downloadUrl,
-          thumbnail: thumb || downloadUrl,
+          thumbnail: safeThumb,
           type: isVideo ? "video" : "image",
         });
       }
     });
 
     if (!media.length) logFailure(stage, "no_media", undefined, httpStatus, requestSignal);
-    return { items: media, retryable: false };
+    return { items: media, retryable: !media.length && skippedInvalidCount > 0 };
   } catch (error) {
     logFailure(stage, "parse_failed", error, httpStatus, requestSignal);
     const isTimeout = requestSignal.aborted && !signal.aborted;
@@ -785,7 +829,11 @@ function sanitizeExtractedMediaUrl(raw: string): string | null {
   }
 }
 
-export async function fetchInstagramEmbedFallback(shortcode: string, signal: AbortSignal): Promise<SnapsaveMediaItem[]> {
+export async function fetchInstagramEmbedFallback(
+  shortcode: string,
+  signal: AbortSignal,
+  state?: { restricted: boolean }
+): Promise<SnapsaveMediaItem[]> {
   if (!shortcode || !/^[\w-]+$/.test(shortcode) || signal.aborted) return [];
   try {
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(7500)]);
@@ -839,6 +887,10 @@ export async function fetchInstagramEmbedFallback(shortcode: string, signal: Abo
     }
     const html = Buffer.concat(chunks).toString("utf8");
     if (!html) return [];
+    if (isRestrictedInstagramEmbedHtml(html)) {
+      if (state) state.restricted = true;
+      return [];
+    }
 
     const items: SnapsaveMediaItem[] = [];
     const seen = new Set<string>();
@@ -1117,6 +1169,7 @@ export async function extractInstagramMedia(inputUrl: string, signal: AbortSigna
       formats,
     };
   } catch (error) {
+    if (error instanceof RequestError) throw error;
     // The source attempt has already recorded timeout/cancellation; do not
     // duplicate it at the outer extraction layer.
     if (!signal.aborted) logFailure("media", "parse_failed", error);

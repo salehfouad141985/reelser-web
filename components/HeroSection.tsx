@@ -156,6 +156,12 @@ export function HeroSection({
             ? `موقع Reelser مخصص لروابط إنستغرام فقط (اكتشفنا رابط ${check.platform}). الصق رابط ريلز أو منشور أو ستوري من إنستغرام.`
             : `Reelser supports Instagram links only (${check.platform} link detected). Please paste an Instagram Reel, post, story, or @username.`
         );
+      } else if (check.reason === "audio_library_page") {
+        setError(
+          isRtl
+            ? "هذا رابط صفحة مكتبة صوت في إنستغرام وليس فيديو ريلز. افتح أي ريلز يستخدم هذا الصوت وانسخ رابط الريلز ثم الصقه هنا لتحميله كـ MP3."
+            : "This is an Instagram Audio library page, not a Reel video. Open any Reel that uses this audio, copy its link, and paste it here to download MP3."
+        );
       } else {
         setError(
           isRtl

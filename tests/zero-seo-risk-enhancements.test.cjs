@@ -33,6 +33,20 @@ const {
 const { sanitizeAnalyticsParams, trackEvent } = require("../lib/analytics.ts");
 const { saveMedia } = require("../lib/downloadClient.ts");
 const { RequestError } = require("../lib/requestPolicy.ts");
+const {
+  extractInstagramMedia,
+  extractInstagramProfile,
+  isRestrictedInstagramEmbedHtml,
+} = require("../lib/instagramExtractor.ts");
+const { validateClientInput } = require("../lib/inputCleaner.ts");
+
+function encodeSnapHtml(html) {
+  const decoded = `getElementById("download-section").innerHTML = "${html}"; document.getElementById("inputData").remove(); `;
+  const encoded = [...decoded]
+    .map((ch) => ch.charCodeAt(0).toString(2).replaceAll("0", "a").replaceAll("1", "b") + "c")
+    .join("");
+  return `decodeURIComponent(escape(r))}("${encoded}",0,"abc",0,2,0))`;
+}
 
 test("normalizeExtractCacheKey strips tracking parameters and normalizes slashes and case", () => {
   const k1 = normalizeExtractCacheKey(
@@ -209,4 +223,87 @@ test("PWA PNG icons exist with valid PNG headers and expected dimensions", () =>
     assert.equal(buf.readUInt32BE(16), expectedSize);
     assert.equal(buf.readUInt32BE(20), expectedSize);
   }
+});
+
+test("normalizeExtractCacheKey strips Instagram random 4-letter share tracking params", () => {
+  const k1 = normalizeExtractCacheKey(
+    "https://www.instagram.com/reel/Ddjd-qIhPA8/?utm_source=ig_web_copy_link&hvrq=NTc4MTIwNjQ2YQ==",
+    "reels",
+    "legacy"
+  );
+  const k2 = normalizeExtractCacheKey(
+    "https://www.instagram.com/reel/Ddjd-qIhPA8/?utm_source=ig_web_copy_link&bqrl=NTc4MTIwNjQ2YQ==&avpt=MzRlODBiNWFlZA==",
+    "reels",
+    "legacy"
+  );
+  assert.equal(k1, k2);
+  assert.equal(k1, "legacy:reels:https://www.instagram.com/reel/Ddjd-qIhPA8");
+});
+
+test("validateClientInput catches Instagram audio library pages clearly", () => {
+  const check = validateClientInput(
+    "https://www.instagram.com/reels/audio/1167016541440566?gwpx=OWxoOXh0bnVtY3Ex"
+  );
+  assert.equal(check.ok, false);
+  assert.equal(check.reason, "audio_library_page");
+});
+
+test("broken SnapSave href='&dl=1' triggers embed fallback and detects WatchOnInstagram restriction", async () => {
+  const brokenSnapHtml =
+    '<div class="download-items"><img src="https://d.rapidcdn.app/thumb?token=abc"><span class="icon-dlvideo"></span><div class="download-items__btn"><a href="&dl=1">Download</a></div></div>';
+
+  // Case 1: Embed fallback recovers the real video when SnapSave returns broken '&dl=1'
+  let snapsaveCalls = 0;
+  mock.method(globalThis, "fetch", async (url) => {
+    const target = String(url);
+    if (target.includes("snapsave.app")) {
+      snapsaveCalls++;
+      return new Response(encodeSnapHtml(brokenSnapHtml));
+    }
+    if (target.includes("/embed/captioned/")) {
+      return new Response('{"video_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/ok.mp4","display_url":"https:\\/\\/scontent.cdninstagram.com\\/v\\/thumb.jpg"}');
+    }
+    return new Response("", { status: 404 });
+  });
+  const recovered = await extractInstagramMedia("https://www.instagram.com/reel/TestOk123/");
+  assert.equal(snapsaveCalls, 2);
+  assert.ok(recovered);
+  assert.equal(recovered.formats[0].downloadUrl, "https://scontent.cdninstagram.com/v/ok.mp4");
+
+  mock.restoreAll();
+
+  // Case 2: Embed confirms WatchOnInstagram restriction -> throws 403 RequestError instead of unsupported_media
+  assert.equal(isRestrictedInstagramEmbedHtml('<div class="WatchOnInstagram">Watch on Instagram</div>'), true);
+  assert.equal(
+    isRestrictedInstagramEmbedHtml('{"video_url":"https:\\/\\/scontent.cdninstagram.com\\/a.mp4"} WatchOnInstagram'),
+    false
+  );
+  mock.method(globalThis, "fetch", async (url) => {
+    const target = String(url);
+    if (target.includes("snapsave.app")) {
+      return new Response(encodeSnapHtml(brokenSnapHtml));
+    }
+    if (target.includes("/embed/captioned/")) {
+      return new Response('<div class="WatchOnInstagram">Watch on Instagram</div>');
+    }
+    return new Response("", { status: 404 });
+  });
+  await assert.rejects(
+    extractInstagramMedia("https://www.instagram.com/reel/DdcKh36xMr6/"),
+    (err) => err instanceof RequestError && err.status === 403
+  );
+});
+
+test("extractInstagramProfile ignores relative /static/images/no-avatar.png placeholders", async () => {
+  mock.method(globalThis, "fetch", async (url) => {
+    const target = String(url);
+    if (target.includes("insta-stories-viewer.com")) {
+      return new Response(
+        '<html><img class="profile__avatar-pic" src="/static/images/no-avatar.png" /><span class="profile__nickname">private_user</span></html>'
+      );
+    }
+    return new Response("<title>Login • Instagram</title>", { status: 200 });
+  });
+  const profile = await extractInstagramProfile("m3t.z09");
+  assert.equal(profile, null);
 });
