@@ -28,16 +28,13 @@ const LOCALIZED_TOPICS: Record<HubLocale, { heading: string; dir?: "rtl"; links:
   en: {
     heading: "Popular Instagram Tools",
     links: [
-      { href: "/instagram-reels-without-watermark", label: "Reels Without Watermark" },
-      { href: "/instagram-to-mp4", label: "Instagram to MP4" },
-      { href: "/reels-download-hd", label: "Reels Download HD (1080p)" },
-      { href: "/save-instagram-stories", label: "Save Instagram Stories" },
+      { href: "/reels", label: "Reels Downloader (HD, No Watermark)" },
+      { href: "/story-saver", label: "Save Instagram Stories & Highlights" },
+      { href: "/storiesig-viewer", label: "Anonymous Story Viewer" },
       { href: "/instagram-story-download-with-music", label: "Story Download with Music" },
-      { href: "/instagram-carousel-download", label: "Carousel Downloader" },
-      { href: "/instagram-audio-download", label: "Instagram Audio & MP3" },
+      { href: "/instagram-photo-download", label: "Photo & Carousel Downloader" },
+      { href: "/audio-downloader", label: "Instagram Audio & MP3" },
       { href: "/instagram-dp-download", label: "Profile Picture (DP) HD" },
-      { href: "/download-instagram-reels-iphone", label: "Reels on iPhone" },
-      { href: "/download-instagram-reels-android", label: "Reels on Android" },
     ],
   },
   ar: {
@@ -212,7 +209,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/photo-downloader" className="hover:text-pink-400 transition-colors">
+                <Link href="/instagram-photo-download" className="hover:text-pink-400 transition-colors">
                   Instagram Photo &amp; Carousel Downloader
                 </Link>
               </li>
@@ -222,7 +219,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/profile-downloader" className="hover:text-pink-400 transition-colors">
+                <Link href="/instagram-dp-download" className="hover:text-pink-400 transition-colors">
                   Instagram Profile Picture (DP) Downloader
                 </Link>
               </li>

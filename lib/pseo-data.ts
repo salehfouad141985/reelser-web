@@ -1726,12 +1726,16 @@ export const REELSER_PSEO_PAGES: Record<string, PseoPageConfig> = {
       {
         "q": "Can I view stories from private accounts?",
         "a": "No, only stories from public Instagram profiles can be accessed."
+      },
+      {
+        "q": "Can I view Instagram Stories and Highlights anonymously without an account?",
+        "a": "Yes. Enter a public @username and Reelser loads active Stories and pinned Highlights without logging in, so your account never appears in the viewer's list."
       }
     ],
     "relatedSlugs": [
-      "anonymous-instagram-story-viewer",
-      "instagram-story-download",
-      "instagram-highlights-download"
+      "instagram-story-download-with-music",
+      "instagram-photo-download",
+      "instagram-dp-download"
     ],
     "keywords": [
       "storiesig",
@@ -1976,12 +1980,16 @@ export const REELSER_PSEO_PAGES: Record<string, PseoPageConfig> = {
       {
         "q": "Does this work on stories with lyrics and music stickers?",
         "a": "Yes, stories featuring music stickers or lyrics stickers are saved with the full soundtrack."
+      },
+      {
+        "q": "Can I download Highlights with their music too?",
+        "a": "Yes. Pinned Highlight videos are saved the same way as daily Stories, with background music and audio preserved in the MP4 file."
       }
     ],
     "relatedSlugs": [
-      "instagram-story-download",
       "storiesig-viewer",
-      "instagram-audio-download"
+      "instagram-photo-download",
+      "instagram-dp-download"
     ],
     "keywords": [
       "instagram story download with music",
@@ -2061,12 +2069,16 @@ export const REELSER_PSEO_PAGES: Record<string, PseoPageConfig> = {
       {
         "q": "Can I download multiple photos from a carousel post?",
         "a": "Yes, Reelser extracts every photo in a carousel so you can save them individually or all at once."
+      },
+      {
+        "q": "Does this work for single photo posts and carousel albums?",
+        "a": "Yes. Paste any public post link (/p/...) and Reelser lists every slide — single photos and multi-photo carousels alike — so you can save each image in full resolution."
       }
     ],
     "relatedSlugs": [
-      "download-instagram-post",
-      "instagram-carousel-download",
-      "instagram-dp-download"
+      "instagram-dp-download",
+      "storiesig-viewer",
+      "instagram-story-download-with-music"
     ],
     "keywords": [
       "instagram photo download",
@@ -2308,12 +2320,16 @@ export const REELSER_PSEO_PAGES: Record<string, PseoPageConfig> = {
       {
         "q": "Is it safe and anonymous?",
         "a": "Yes, Reelser does not require you to log in, and profile checks are completely untraceable."
+      },
+      {
+        "q": "Can I view and zoom an Instagram profile picture in full size?",
+        "a": "Yes. Enter a public @username and Reelser shows the original uncropped profile picture in full HD size, ready to view, zoom, or download."
       }
     ],
     "relatedSlugs": [
-      "instagram-profile-picture-viewer",
       "instagram-photo-download",
-      "storiesig-viewer"
+      "storiesig-viewer",
+      "instagram-story-download-with-music"
     ],
     "keywords": [
       "instagram dp download",

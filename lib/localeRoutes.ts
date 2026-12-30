@@ -23,7 +23,7 @@ export interface SlugRow {
 
 export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
   {
-    en: "instagram-reels-without-watermark",
+    en: "reels",
     ar: "instagram-reels-download",
     es: "descargar-reels-instagram",
     pt: "baixar-reels-instagram",
@@ -35,7 +35,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     categoryHub: "/reels",
   },
   {
-    en: "instagram-to-mp4",
+    en: "reels",
     ar: "instagram-video-downloader",
     es: "descargar-videos-instagram",
     pt: "baixar-videos-instagram",
@@ -46,7 +46,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-video-instagram",
   },
   {
-    en: "save-instagram-stories",
+    en: "story-saver",
     ar: "instagram-story-saver",
     es: "descargar-historias-instagram",
     pt: "baixar-stories-instagram",
@@ -80,7 +80,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-storis-s-muzykoj",
   },
   {
-    en: "instagram-highlights-download",
+    en: "story-saver",
     ar: "instagram-highlights-download",
     es: "descargar-destacadas-instagram",
     pt: "baixar-destaques-instagram",
@@ -91,7 +91,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-aktualnoe-instagram",
   },
   {
-    en: "save-instagram-photos",
+    en: "instagram-photo-download",
     ar: "instagram-photo-download",
     es: "descargar-fotos-instagram",
     pt: "baixar-fotos-instagram",
@@ -100,10 +100,10 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     id: "download-foto-ig",
     de: "instagram-fotos-herunterladen",
     ru: "skachat-foto-instagram",
-    categoryHub: "/photo-downloader",
+    categoryHub: "/instagram-photo-download",
   },
   {
-    en: "instagram-carousel-download",
+    en: "instagram-photo-download",
     ar: "instagram-carousel-downloader",
     es: "descargar-carrusel-instagram",
     pt: "baixar-carrossel-instagram",
@@ -114,7 +114,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-karusel-instagram",
   },
   {
-    en: "instagram-audio-download",
+    en: "audio-downloader",
     ar: "instagram-audio-mp3",
     es: "convertir-instagram-a-mp3",
     pt: "converter-instagram-para-mp3",
@@ -135,10 +135,10 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     id: "download-foto-profil-ig-hd",
     de: "instagram-profilbild-vergroessern-hd",
     ru: "skachat-avatarku-instagram-hd",
-    categoryHub: "/profile-downloader",
+    categoryHub: "/instagram-dp-download",
   },
   {
-    en: "instagram-profile-viewer",
+    en: "instagram-dp-download",
     ar: "instagram-profile-viewer",
     es: "visor-perfiles-instagram",
     pt: "visualizador-perfis-instagram",
@@ -149,7 +149,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "smotret-profil-instagram-bez-vhoda",
   },
   {
-    en: "download-instagram-reels-iphone",
+    en: "reels",
     ar: "download-reels-iphone",
     es: "descargar-reels-iphone",
     pt: "baixar-reels-iphone",
@@ -160,7 +160,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-reels-na-ajfon",
   },
   {
-    en: "download-instagram-reels-android",
+    en: "reels",
     ar: "download-reels-android",
     es: "descargar-reels-android",
     pt: "baixar-reels-android",
@@ -171,7 +171,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-reels-na-android",
   },
   {
-    en: "reels-download-hd",
+    en: "reels",
     ar: "reels-download-4k-hd",
     es: "descargar-reels-hd-1080p",
     pt: "baixar-reels-hd-1080p",
@@ -182,7 +182,7 @@ export const TRANSLATED_SLUG_MATRIX: SlugRow[] = [
     ru: "skachat-reels-hd-1080p",
   },
   {
-    en: "saveinsta-alternative",
+    en: "reels",
     ar: "saveinsta-arabic-alternative",
     es: "alternativa-saveinsta-snapinsta",
     pt: "alternativa-saveinsta-snapinsta",

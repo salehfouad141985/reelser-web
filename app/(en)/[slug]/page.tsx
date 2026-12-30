@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { REELSER_PSEO_PAGES } from "@/lib/pseo-data";
 import { buildHreflangMap } from "@/lib/localeRoutes";
+import { EN_KEPT_PSEO_SLUGS } from "@/lib/seoConsolidation";
 import { HeroSection } from "@/components/HeroSection";
 import { PseoContent } from "@/components/PseoContent";
 
@@ -12,15 +13,18 @@ interface PageProps {
 const CATEGORY_HUBS: Record<string, { label: string; path: string }> = {
   reels: { label: "Reels Downloader Hub", path: "/reels" },
   story: { label: "Story Saver Hub", path: "/story-saver" },
-  photo: { label: "Photo & Carousel Hub", path: "/photo-downloader" },
+  photo: { label: "Photo & Carousel Hub", path: "/instagram-photo-download" },
   audio: { label: "Audio & MP3 Hub", path: "/audio-downloader" },
-  profile: { label: "Profile & DP Hub", path: "/profile-downloader" },
+  profile: { label: "Profile & DP Hub", path: "/instagram-dp-download" },
 };
 
 export async function generateStaticParams() {
-  return Object.keys(REELSER_PSEO_PAGES).map((slug) => ({
-    slug,
-  }));
+  // Phase 1: merged English slugs 301 in next.config.ts and are not built.
+  return Object.keys(REELSER_PSEO_PAGES)
+    .filter((slug) => EN_KEPT_PSEO_SLUGS.has(slug))
+    .map((slug) => ({
+      slug,
+    }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

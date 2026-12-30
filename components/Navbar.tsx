@@ -104,13 +104,13 @@ export function Navbar() {
       isExternal: false,
     },
     {
-      href: navMap?.photo || "/photo-downloader",
+      href: navMap?.photo || "/instagram-photo-download",
       label: t("navPhotos") || "صور (Photos)",
       icon: ImageIcon,
       isExternal: false,
     },
     {
-      href: navMap?.profile || "/profile-downloader",
+      href: navMap?.profile || "/instagram-dp-download",
       label: t("navAvatar") || "صورة البروفايل (IG Avatar / DP)",
       icon: UserCheck,
       isExternal: false,

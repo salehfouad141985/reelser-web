@@ -28,7 +28,7 @@ const QUICK_HUBS = [
     icon: Video,
   },
   {
-    href: "/photo-downloader",
+    href: "/instagram-photo-download",
     title: "Photo & Carousel Downloader",
     desc: "Extract original HD photos and multi-slide albums.",
     icon: ImageIcon,
@@ -40,7 +40,7 @@ const QUICK_HUBS = [
     icon: Music,
   },
   {
-    href: "/profile-downloader",
+    href: "/instagram-dp-download",
     title: "Profile Picture (DP) Viewer",
     desc: "Zoom and download full-size HD Instagram avatars by @username.",
     icon: UserCheck,

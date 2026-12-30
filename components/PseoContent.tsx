@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { PseoPageConfig, REELSER_PSEO_PAGES } from "@/lib/pseo-data";
+import { EN_KEPT_PSEO_SLUGS } from "@/lib/seoConsolidation";
 import { PseoFaqAccordion } from "./PseoFaqAccordion";
 import { CrossLanguageLinksBar } from "./CrossLanguageLinksBar";
 import {
@@ -21,15 +22,16 @@ export function PseoContent({ config }: PseoContentProps) {
   const categoryHubs: Record<string, { label: string; path: string }> = {
     reels: { label: "Reels Downloader", path: "/reels" },
     story: { label: "Story Saver", path: "/story-saver" },
-    photo: { label: "Photo Downloader", path: "/photo-downloader" },
+    photo: { label: "Photo Downloader", path: "/instagram-photo-download" },
     audio: { label: "Audio Extractor", path: "/audio-downloader" },
-    profile: { label: "Profile Downloader", path: "/profile-downloader" },
+    profile: { label: "Profile Downloader", path: "/instagram-dp-download" },
   };
 
   const hub = categoryHubs[config.category] || categoryHubs.reels;
 
   // Retrieve related pages for internal linking
   const relatedPages = config.relatedSlugs
+    .filter((slug) => EN_KEPT_PSEO_SLUGS.has(slug))
     .map((slug) => REELSER_PSEO_PAGES[slug])
     .filter(Boolean);
 
