@@ -36,9 +36,9 @@ const SITE_JSON_LD = {
       itemListElement: [
         { "@type": "SiteNavigationElement", position: 1, name: "Instagram Reels Downloader", url: "https://reelser.com/reels" },
         { "@type": "SiteNavigationElement", position: 2, name: "Instagram Story Saver", url: "https://reelser.com/story-saver" },
-        { "@type": "SiteNavigationElement", position: 3, name: "Instagram Photo & Carousel Downloader", url: "https://reelser.com/photo-downloader" },
+        { "@type": "SiteNavigationElement", position: 3, name: "Instagram Photo & Carousel Downloader", url: "https://reelser.com/instagram-photo-download" },
         { "@type": "SiteNavigationElement", position: 4, name: "Instagram Audio & MP3 Extractor", url: "https://reelser.com/audio-downloader" },
-        { "@type": "SiteNavigationElement", position: 5, name: "Instagram Profile & DP Viewer", url: "https://reelser.com/profile-downloader" },
+        { "@type": "SiteNavigationElement", position: 5, name: "Instagram Profile & DP Viewer", url: "https://reelser.com/instagram-dp-download" },
         { "@type": "SiteNavigationElement", position: 6, name: "تحميل من الانستقرام (Arabic)", url: "https://reelser.com/ar" },
         { "@type": "SiteNavigationElement", position: 7, name: "Descargar de Instagram (Español)", url: "https://reelser.com/es" },
         { "@type": "SiteNavigationElement", position: 8, name: "Baixar do Instagram (Português)", url: "https://reelser.com/pt" },

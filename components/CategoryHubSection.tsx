@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { REELSER_PSEO_PAGES, type PseoPageConfig } from "@/lib/pseo-data";
 import { TRANSLATED_SLUG_MATRIX } from "@/lib/localeRoutes";
+import { EN_KEPT_PSEO_SLUGS } from "@/lib/seoConsolidation";
 import { CrossLanguageLinksBar } from "./CrossLanguageLinksBar";
 import { ArrowRight, CheckCircle2, Layers, Sparkles, HelpCircle } from "lucide-react";
 
@@ -63,6 +64,10 @@ const HUB_CONTENT: Record<HubCategory, HubMetadata> = {
         q: "Can I extract just the audio track from an Instagram Reel?",
         a: "Yes. Every Reel extracted on Reelser includes both a direct MP4 video download option and an MP3 audio extraction option.",
       },
+      {
+        q: "Can I download an Instagram Reel or video by link, without a watermark?",
+        a: "Yes. Paste any public Reel or video post link into the box above and Reelser saves the original MP4 in up to 1080p Full HD with no watermark, logo, or username overlay — on iPhone, Android, or PC, with no login required.",
+      },
     ],
   },
   story: {
@@ -109,10 +114,14 @@ const HUB_CONTENT: Record<HubCategory, HubMetadata> = {
         q: "Does Story Saver keep the background music sticker audio?",
         a: "Yes, video stories that contain embedded audio tracks are downloaded as MP4 files with their sound preserved.",
       },
+      {
+        q: "Can I download Instagram Highlights as well as daily Stories?",
+        a: "Yes. Enter a public @username to load both active 24-hour Stories and pinned Highlight albums, then save any photo or video slide anonymously.",
+      },
     ],
   },
   photo: {
-    path: "/photo-downloader",
+    path: "/instagram-photo-download",
     badge: "Photo & Carousel Hub",
     heading: "Full-Resolution Instagram Photo & Multi-Slide Carousel Downloader",
     summary:
@@ -201,10 +210,14 @@ const HUB_CONTENT: Record<HubCategory, HubMetadata> = {
         q: "Can I use extracted MP3 files for offline listening?",
         a: "Yes, downloaded MP3 files are stored locally on your phone or computer and can be played offline anytime.",
       },
+      {
+        q: "Can I download the song or audio from an Instagram Reel as MP3?",
+        a: "Yes. Paste the Reel link into the Audio tab and Reelser extracts its soundtrack — song, voiceover, or original audio — as a standalone MP3 file.",
+      },
     ],
   },
   profile: {
-    path: "/profile-downloader",
+    path: "/instagram-dp-download",
     badge: "Profile & DP Hub",
     heading: "Instagram Profile Viewer & Full-Size HD Profile Picture (DP) Downloader",
     summary:
@@ -255,7 +268,7 @@ export function CategoryHubSection({ category }: { category: HubCategory }) {
   const hub = HUB_CONTENT[category];
   const hubRow = TRANSLATED_SLUG_MATRIX.find((r) => r.categoryHub === hub.path);
   const clusterPages: PseoPageConfig[] = Object.values(REELSER_PSEO_PAGES).filter(
-    (page) => page.category === category,
+    (page) => page.category === category && EN_KEPT_PSEO_SLUGS.has(page.slug),
   );
 
   const jsonLd = {
@@ -450,7 +463,8 @@ export function CategoryHubSection({ category }: { category: HubCategory }) {
         </div>
       </section>
 
-      {/* Topic Cluster Internal Linking Hub (All pSEO Pages in this Category) */}
+      {/* Topic Cluster Internal Linking Hub (kept pSEO pages in this category) */}
+      {clusterPages.length > 0 && (
       <section className="py-12 sm:py-16 bg-white border-t border-gray-100">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
@@ -490,6 +504,7 @@ export function CategoryHubSection({ category }: { category: HubCategory }) {
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

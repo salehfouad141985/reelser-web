@@ -8,12 +8,22 @@ import { REELSER_TR_PSEO_PAGES } from "@/lib/pseo-tr-data";
 import { REELSER_ID_PSEO_PAGES } from "@/lib/pseo-id-data";
 import { REELSER_DE_PSEO_PAGES } from "@/lib/pseo-de-data";
 import { REELSER_RU_PSEO_PAGES } from "@/lib/pseo-ru-data";
+import { EN_KEPT_PSEO_SLUGS } from "@/lib/seoConsolidation";
 
 // Real content dates. Bump CONTENT_LAST_UPDATED (or a page's own date) only when
 // that page's content actually changes: a lastmod that changes on every request
 // teaches Google to ignore it.
 const CONTENT_LAST_UPDATED = new Date("2026-10-28");
 const PAGE_LAST_UPDATED: Record<string, Date> = {
+  // Phase 1 consolidation (2026-12-30) updated these English destinations.
+  "": new Date("2026-12-30"),
+  "/reels": new Date("2026-12-30"),
+  "/story-saver": new Date("2026-12-30"),
+  "/audio-downloader": new Date("2026-12-30"),
+  "/storiesig-viewer": new Date("2026-12-30"),
+  "/instagram-story-download-with-music": new Date("2026-12-30"),
+  "/instagram-photo-download": new Date("2026-12-30"),
+  "/instagram-dp-download": new Date("2026-12-30"),
   "/terms": new Date("2026-09-28"),
   "/dmca": new Date("2026-09-28"),
   "/privacy": new Date("2026-12-15"),
@@ -23,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://reelser.com";
 
   const coreRoutes = [
-    { path: "", priority: 1.0, changeFrequency: "daily" as const },
+    { path: "", priority: 1.0, changeFrequency: "weekly" as const },
     { path: "/ar", priority: 0.95, changeFrequency: "daily" as const },
     { path: "/es", priority: 0.95, changeFrequency: "daily" as const },
     { path: "/pt", priority: 0.95, changeFrequency: "daily" as const },
@@ -32,11 +42,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/id", priority: 0.95, changeFrequency: "daily" as const },
     { path: "/de", priority: 0.95, changeFrequency: "daily" as const },
     { path: "/ru", priority: 0.95, changeFrequency: "daily" as const },
-    { path: "/reels", priority: 0.95, changeFrequency: "daily" as const },
-    { path: "/story-saver", priority: 0.9, changeFrequency: "daily" as const },
-    { path: "/photo-downloader", priority: 0.85, changeFrequency: "daily" as const },
-    { path: "/audio-downloader", priority: 0.85, changeFrequency: "daily" as const },
-    { path: "/profile-downloader", priority: 0.8, changeFrequency: "daily" as const },
+    { path: "/reels", priority: 0.95, changeFrequency: "weekly" as const },
+    { path: "/story-saver", priority: 0.9, changeFrequency: "weekly" as const },
+    { path: "/audio-downloader", priority: 0.85, changeFrequency: "weekly" as const },
     { path: "/terms", priority: 0.3, changeFrequency: "monthly" as const },
     { path: "/privacy", priority: 0.3, changeFrequency: "monthly" as const },
     { path: "/dmca", priority: 0.3, changeFrequency: "monthly" as const },
@@ -49,9 +57,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: r.priority,
   }));
 
-  const pseoEntries: MetadataRoute.Sitemap = Object.keys(REELSER_PSEO_PAGES).map((slug) => ({
+  // Phase 1: only kept English pSEO pages stay in the sitemap; merged
+  // synonym pages 301 to their destination and must not be listed.
+  const pseoEntries: MetadataRoute.Sitemap = Object.keys(REELSER_PSEO_PAGES)
+    .filter((slug) => EN_KEPT_PSEO_SLUGS.has(slug))
+    .map((slug) => ({
     url: `${baseUrl}/${slug}`,
-    lastModified: CONTENT_LAST_UPDATED,
+    lastModified: PAGE_LAST_UPDATED[`/${slug}`] ?? CONTENT_LAST_UPDATED,
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
